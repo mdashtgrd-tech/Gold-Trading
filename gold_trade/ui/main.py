@@ -7,7 +7,6 @@ from gold_trade.ui.dashboard import Dashboard
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("سامانه معاملات طلا")
-    app.setStyle("Fusion")
     # Closing the dashboard ends its event loop; the next iteration returns to login.
     while True:
         auth = AuthWindow()
