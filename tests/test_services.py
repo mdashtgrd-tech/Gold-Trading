@@ -25,7 +25,7 @@ class WorkflowTests(unittest.TestCase):
         self.db.flush()
         self.perms = {}
         codes = ["orders.create", "orders.read_own", "orders.cancel_own", "orders.read_all",
-                 "orders.manage_all", "profile.update_own", "users.deactivate", "audit_logs.read"]
+                 "orders.manage_all", "profile.update_own", "users.deactivate", "users.read", "users.create", "audit_logs.read"]
         for code in codes:
             p = Permission(code=code, title=code)
             self.db.add(p); self.db.flush(); self.perms[code] = p
