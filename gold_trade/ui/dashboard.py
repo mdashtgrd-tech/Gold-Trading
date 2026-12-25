@@ -231,7 +231,13 @@ class Dashboard(QWidget):
         self.refresh_dashboard()
 
     def show_my_orders(self):
-        self.refresh_dashboard()
+        with SessionLocal() as db:
+            try:
+                orders = OrderService.list_own(db, self.user.id, 500)
+            except PermissionError as error:
+                QMessageBox.warning(self, "عدم دسترسی", str(error))
+                return
+            self._fill_orders(orders)
 
     def show_all_orders(self):
         if not self.is_admin:
@@ -243,13 +249,23 @@ class Dashboard(QWidget):
                 QMessageBox.warning(self, "عدم دسترسی", str(error))
                 return
             self._fill_orders(orders)
+        term, ok = QInputDialog.getText(self, "جست‌وجوی سفارش", "شناسه، نوع یا وضعیت (خالی برای همه):")
+        if ok and term.strip():
+            value = term.strip().lower()
+            filtered = [order for order in orders
+                        if value in str(order.id) or value in order.order_type.lower()
+                        or value in order.status.lower()]
+            self._fill_orders(filtered)
 
     def show_users(self):
         if not self.is_admin:
             return
         with SessionLocal() as db:
             try:
-                users = UserService.list_for_admin(db, self.user.id)
+                search_text, ok = QInputDialog.getText(self, "جست‌وجوی کاربران", "نام، نام کاربری یا ایمیل (خالی برای همه):")
+            if not ok:
+                return
+            users = UserService.list_for_admin(db, self.user.id, search_text=search_text)
             except PermissionError as error:
                 QMessageBox.warning(self, "عدم دسترسی", str(error))
                 return

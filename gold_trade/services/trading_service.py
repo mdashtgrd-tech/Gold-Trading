@@ -1,7 +1,7 @@
 """Account and order workflows. Financial settlement is deliberately separate."""
 import re
 from decimal import Decimal, InvalidOperation
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from gold_trade.models.Order import Order
 from gold_trade.models.users import User
@@ -127,10 +127,16 @@ class AuditService:
 
 class UserService:
     @staticmethod
-    def list_for_admin(db: Session, actor_id: int, limit: int = 500):
+    def list_for_admin(db: Session, actor_id: int, limit: int = 500, search_text: str = ""):
         RBACService.require_permission(db, actor_id, "users.read")
-        return db.scalars(select(User).order_by(User.created_at.desc())
-                          .limit(max(1, min(int(limit), 500)))).all()
+        statement = select(User).order_by(User.created_at.desc())
+        term = (search_text or "").strip()
+        if term:
+            pattern = f"%{term}%"
+            statement = statement.where(or_(User.username.ilike(pattern),
+                                            User.email.ilike(pattern),
+                                            User.full_name.ilike(pattern)))
+        return db.scalars(statement.limit(max(1, min(int(limit), 500)))).all()
 
     @staticmethod
     def create_by_admin(db: Session, actor_id: int, username: str, email: str,
