@@ -9,11 +9,11 @@ from sqlalchemy import select, func
 from gold_trade.ui.price_chart import PriceChart
 from gold_trade.database.connection import SessionLocal
 from gold_trade.services.gold_price_service import GoldPriceService
-from gold_trade.services.auth_service import RBACService
+from gold_trade.services.auth_service import RBACService, AuthService, AuthError
 from gold_trade.models.Wallet import Wallet
 from gold_trade.models.Order import Order
 from gold_trade.models.users import User
-from gold_trade.models.RBAC import Role, UserRole
+from gold_trade.models.RBAC import Role, UserRole, AuditLog
 
 
 class Dashboard(QWidget):
@@ -140,6 +140,22 @@ class Dashboard(QWidget):
         self.table.verticalHeader().setVisible(False)
         layout.addWidget(QLabel("آخرین سفارش‌ها"))
         layout.addWidget(self.table, 2)
+        self.admin_actions = QHBoxLayout()
+        for caption, handler in [
+            ("ایجاد کاربر", self.create_user),
+            ("فعال/غیرفعال‌سازی", self.toggle_user),
+            ("افزودن نقش", self.assign_user_role),
+            ("حذف نقش", self.revoke_user_role),
+        ]:
+            action = QPushButton(caption)
+            action.clicked.connect(handler)
+            self.admin_actions.addWidget(action)
+        layout.addLayout(self.admin_actions)
+        if not self.is_admin:
+            for index in range(self.admin_actions.count()):
+                widget = self.admin_actions.itemAt(index).widget()
+                if widget:
+                    widget.hide()
         root.addWidget(content, 1)
 
     def refresh_dashboard(self):
@@ -233,3 +249,79 @@ class Dashboard(QWidget):
         for row, values in enumerate(rows):
             for col, value in enumerate(values):
                 self.table.setItem(row, col, QTableWidgetItem(str(value)))
+
+    def _selected_user_id(self):
+        row = self.table.currentRow()
+        if row < 0 or self.table.item(row, 0) is None:
+            QMessageBox.warning(self, "انتخاب کاربر", "ابتدا یک کاربر را از فهرست انتخاب کنید.")
+            return None
+        try:
+            return int(self.table.item(row, 0).text())
+        except ValueError:
+            QMessageBox.warning(self, "انتخاب نامعتبر", "ابتدا جدول کاربران را باز کنید.")
+            return None
+
+    def create_user(self):
+        if not self.is_admin:
+            return
+        full_name, ok = QInputDialog.getText(self, "کاربر جدید", "نام کامل:")
+        if not ok: return
+        username, ok = QInputDialog.getText(self, "کاربر جدید", "نام کاربری:")
+        if not ok: return
+        email, ok = QInputDialog.getText(self, "کاربر جدید", "ایمیل:")
+        if not ok: return
+        password, ok = QInputDialog.getText(self, "کاربر جدید", "رمز عبور (حداقل ۸ نویسه):", QLineEdit.EchoMode.Password)
+        if not ok: return
+        with SessionLocal() as db:
+            try:
+                AuthService.register(db, username, email, full_name, password)
+                QMessageBox.information(self, "موفق", "کاربر جدید با نقش عادی ساخته شد.")
+            except (AuthError, ValueError) as error:
+                QMessageBox.warning(self, "خطا", str(error))
+        self.show_users()
+
+    def toggle_user(self):
+        if not self.is_admin: return
+        user_id = self._selected_user_id()
+        if user_id is None: return
+        if user_id == self.user.id:
+            QMessageBox.warning(self, "محدودیت", "تغییر وضعیت حساب مدیر واردشده از این صفحه مجاز نیست.")
+            return
+        with SessionLocal() as db:
+            target = db.get(User, user_id)
+            if target is None: return
+            target.is_active = not target.is_active
+            db.add(AuditLog(actor_user_id=self.user.id, action="user.activation_changed",
+                            entity_type="user", entity_id=user_id,
+                            details="active=" + str(target.is_active)))
+            db.commit()
+        self.show_users()
+
+    def _change_role(self, revoke=False):
+        if not self.is_admin: return
+        user_id = self._selected_user_id()
+        if user_id is None: return
+        with SessionLocal() as db:
+            roles = db.scalars(select(Role).order_by(Role.name)).all()
+            choices = [f"{role.id} - {role.title} ({role.name})" for role in roles]
+            if not choices:
+                QMessageBox.warning(self, "نقش", "هیچ نقشی تعریف نشده است.")
+                return
+            choice, ok = QInputDialog.getItem(self, "مدیریت نقش", "نقش موردنظر:", choices, 0, False)
+            if not ok: return
+            role_id = int(choice.split(" - ", 1)[0])
+            try:
+                if revoke:
+                    RBACService.revoke_role(db, self.user.id, user_id, role_id)
+                else:
+                    RBACService.assign_role(db, self.user.id, user_id, role_id)
+                QMessageBox.information(self, "موفق", "تغییر نقش انجام شد.")
+            except (AuthError, PermissionError) as error:
+                QMessageBox.warning(self, "خطا", str(error))
+        self.show_users()
+
+    def assign_user_role(self):
+        self._change_role(False)
+
+    def revoke_user_role(self):
+        self._change_role(True)
