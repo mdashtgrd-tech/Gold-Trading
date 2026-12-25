@@ -7,6 +7,8 @@ class UiImportTests(unittest.TestCase):
         from gold_trade.ui.dashboard import Dashboard
         self.assertTrue(callable(AuthWindow))
         self.assertTrue(callable(Dashboard))
+        from gold_trade.ui.main import main
+        self.assertTrue(callable(main))
 
 
 if __name__ == "__main__":
