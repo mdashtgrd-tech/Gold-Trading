@@ -3,7 +3,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QFrame,
     QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
-    QMessageBox, QInputDialog, QLineEdit
+    QMessageBox, QInputDialog, QLineEdit, QDialog, QDoubleSpinBox,
+    QFormLayout, QDialogButtonBox
 )
 from sqlalchemy import select, func
 from gold_trade.ui.price_chart import PriceChart
@@ -249,7 +250,7 @@ class Dashboard(QWidget):
             except Exception:
                 pass
             latest = GoldPriceService.get_latest_price(db)
-            history = list(reversed(GoldPriceService.get_price_history(db, 30)))
+            history = list(reversed(GoldPriceService.get_price_history(db, 100)))
             price = Decimal(str(latest.price_per_gram)) if latest else None
             self.cards["price"].setText(self._persian(f"{price:,.0f}") if price else "ثبت نشده")
             self.chart.update_history(history)
@@ -291,22 +292,80 @@ class Dashboard(QWidget):
             if latest is None:
                 QMessageBox.warning(self, "قیمت ناموجود", "ابتدا قیمت معتبر طلا باید ثبت شود.")
                 return
-            quantity, ok = QInputDialog.getText(self, "ثبت سفارش", "مقدار طلا به گرم:")
-            if not ok:
-                return
-            try:
-                amount = Decimal(quantity.strip())
-                if not amount.is_finite() or amount <= 0:
-                    raise InvalidOperation
-            except (InvalidOperation, ValueError):
-                QMessageBox.warning(self, "مقدار نامعتبر", "مقدار باید عددی مثبت باشد.")
-                return
-            try:
-                OrderService.create_order(db, self.user.id, order_type, amount, latest.price_per_gram)
-            except (ValueError, PermissionError) as error:
-                QMessageBox.warning(self, "ثبت سفارش ناموفق", str(error))
-                return
-        QMessageBox.information(self, "ثبت سفارش", "سفارش با وضعیت «در انتظار» ثبت شد؛ موجودی کیف پول تغییر نکرده است.")
+            price = Decimal(str(latest.price_per_gram))
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("ثبت سفارش خرید" if order_type == "buy" else "ثبت سفارش فروش")
+        dialog.setMinimumWidth(430)
+        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        dialog.setStyleSheet("""
+            QDialog { background: #101B2A; color: #E7EDF5; }
+            QLabel { color: #DCE7F2; }
+            QLabel#priceValue { color: #E9C36D; font-size: 17px; font-weight: 800; }
+            QLabel#totalValue { color: #55C5D8; font-size: 20px; font-weight: 900; padding: 8px; }
+            QLabel#hint { color: #8CA1B8; font-size: 9pt; }
+            QDoubleSpinBox { background: #0D1724; color: #F1F5F9; border: 1px solid #30465E; border-radius: 8px; padding: 9px; }
+            QPushButton { background: #D5AE5D; color: #111827; border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 800; }
+        """)
+        layout = QVBoxLayout(dialog)
+        title = QLabel("فرم حرفه‌ای خرید طلا" if order_type == "buy" else "فرم حرفه‌ای فروش طلا")
+        title.setObjectName("page_title")
+        title.setStyleSheet("font-size:18px;font-weight:900;color:#E9C36D;padding:8px;")
+        layout.addWidget(title)
+        form = QFormLayout()
+        price_label = QLabel(self._persian(f"{price:,.0f}") + " تومان")
+        price_label.setObjectName("priceValue")
+        quantity = QDoubleSpinBox()
+        quantity.setRange(0.001, 1000000)
+        quantity.setDecimals(3)
+        quantity.setSingleStep(0.1)
+        quantity.setValue(1.0)
+        quantity.setSuffix(" گرم")
+        fee = QDoubleSpinBox()
+        fee.setRange(0, 20)
+        fee.setDecimals(2)
+        fee.setValue(0)
+        fee.setSuffix(" ٪")
+        form.addRow("قیمت هر گرم طلای ۱۸ عیار", price_label)
+        form.addRow("وزن طلا", quantity)
+        form.addRow("کارمزد تخمینی", fee)
+        layout.addLayout(form)
+        total_label = QLabel()
+        total_label.setObjectName("totalValue")
+        total_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        hint = QLabel("این مبلغ برآورد سفارش است؛ با ثبت سفارش، موجودی کیف پول تغییر نمی‌کند.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        layout.addWidget(total_label)
+        layout.addWidget(hint)
+
+        def update_total(*_):
+            gross = Decimal(str(quantity.value())) * price
+            fee_amount = gross * Decimal(str(fee.value())) / Decimal("100")
+            total = gross + fee_amount if order_type == "buy" else gross - fee_amount
+            caption = "مبلغ برآوردی پرداخت" if order_type == "buy" else "مبلغ برآوردی دریافتی"
+            total_label.setText(caption + "  ·  " + self._persian(f"{total:,.0f}") + " تومان")
+
+        quantity.valueChanged.connect(update_total)
+        fee.valueChanged.connect(update_total)
+        update_total()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("ثبت سفارش")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("انصراف")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        try:
+            with SessionLocal() as db:
+                OrderService.create_order(db, self.user.id, order_type,
+                                          Decimal(str(quantity.value())), price)
+        except (ValueError, PermissionError) as error:
+            QMessageBox.warning(self, "ثبت سفارش ناموفق", str(error))
+            return
+        QMessageBox.information(self, "ثبت سفارش", "سفارش با وضعیت «در انتظار» ثبت شد؛ هنوز تسویه یا جابه‌جایی موجودی انجام نشده است.")
         self.refresh_dashboard()
 
     def show_my_orders(self):
@@ -497,6 +556,100 @@ class Dashboard(QWidget):
             except (ValueError, PermissionError) as error:
                 QMessageBox.warning(self, "خطا", str(error))
         self.refresh_dashboard()
+
+
+    def show_accounting(self):
+        if not self.is_admin:
+            QMessageBox.warning(self, "عدم دسترسی", "گزارش حسابداری فقط برای مدیر مجاز است.")
+            return
+        with SessionLocal() as db:
+            try:
+                orders = OrderService.list_all(db, self.user.id, 500)
+            except PermissionError as error:
+                QMessageBox.warning(self, "عدم دسترسی", str(error))
+                return
+
+        pending_buy = Decimal("0")
+        pending_sell = Decimal("0")
+        pending_count = 0
+        cancelled_count = 0
+        rejected_count = 0
+        for order in orders:
+            gross = Decimal(str(order.quantity)) * Decimal(str(order.price_per_gram))
+            if order.status == "pending":
+                pending_count += 1
+                if order.order_type == "buy":
+                    pending_buy += gross
+                elif order.order_type == "sell":
+                    pending_sell += gross
+            elif order.status == "cancelled":
+                cancelled_count += 1
+            elif order.status == "rejected":
+                rejected_count += 1
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("دفتر حسابداری و گزارش مالی")
+        dialog.resize(1080, 680)
+        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        dialog.setStyleSheet("""
+            QDialog { background: #080D16; color: #E7EDF5; }
+            QLabel#title { color: #E9C36D; font-size: 20px; font-weight: 900; }
+            QLabel#metric { background: #111D2C; border: 1px solid #263A50; border-radius: 10px; padding: 12px; color: #55C5D8; font-size: 15px; font-weight: 800; }
+            QLabel#note { color: #D7B978; background: #211D17; border: 1px solid #57452B; border-radius: 8px; padding: 10px; }
+            QTableWidget { background: #0E1927; alternate-background-color: #132235; color: #DCE6F0; border: 1px solid #263A50; border-radius: 10px; gridline-color: transparent; }
+            QHeaderView::section { background: #1A2A3D; color: #E4C474; padding: 9px; border: 0; font-weight: 800; }
+        """)
+        layout = QVBoxLayout(dialog)
+        title = QLabel("دفتر حسابداری و تعهدات سفارش")
+        title.setObjectName("title")
+        layout.addWidget(title)
+        metrics = QGridLayout()
+        metric_values = [
+            ("سفارش‌های باز", self._persian(pending_count)),
+            ("مبلغ سفارش‌های خریدِ باز", self._persian(f"{pending_buy:,.0f}") + " تومان"),
+            ("مبلغ سفارش‌های فروشِ باز", self._persian(f"{pending_sell:,.0f}") + " تومان"),
+            ("لغوشده / ردشده", self._persian(f"{cancelled_count} / {rejected_count}")),
+        ]
+        for index, (caption, value) in enumerate(metric_values):
+            tile = QFrame()
+            tile.setStyleSheet("background:#111D2C;border:1px solid #263A50;border-radius:10px;")
+            tile_layout = QVBoxLayout(tile)
+            label = QLabel(caption)
+            label.setStyleSheet("color:#91A5BB;font-size:9pt;")
+            amount = QLabel(value)
+            amount.setStyleSheet("color:#E9C36D;font-size:15px;font-weight:900;")
+            tile_layout.addWidget(label)
+            tile_layout.addWidget(amount)
+            metrics.addWidget(tile, 0, index)
+        layout.addLayout(metrics)
+        note = QLabel("توجه: مبالغ بالا ارزش اسمی سفارش‌های در انتظار هستند، نه دریافت/پرداخت قطعی، درآمد یا سود تحقق‌یافته. در این نسخه تسویه مالی انجام نمی‌شود.")
+        note.setObjectName("note")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        table = QTableWidget(0, 7)
+        table.setHorizontalHeaderLabels(["شناسه", "شناسه کاربر", "نوع", "وزن (گرم)", "قیمت هر گرم", "مبلغ اسمی", "وضعیت"])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.verticalHeader().setVisible(False)
+        table.setAlternatingRowColors(True)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.setRowCount(len(orders))
+        labels = {"buy": "خرید", "sell": "فروش", "pending": "در انتظار", "completed": "تکمیل‌شده", "cancelled": "لغوشده", "rejected": "ردشده"}
+        for row, order in enumerate(orders):
+            gross = Decimal(str(order.quantity)) * Decimal(str(order.price_per_gram))
+            values = [order.id, order.user_id, labels.get(order.order_type, order.order_type),
+                      self._persian(f"{order.quantity:,.3f}"),
+                      self._persian(f"{order.price_per_gram:,.0f}"),
+                      self._persian(f"{gross:,.0f}"),
+                      labels.get(order.status, order.status)]
+            for col, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                table.setItem(row, col, item)
+        layout.addWidget(table, 1)
+        close_button = QPushButton("بستن گزارش")
+        close_button.clicked.connect(dialog.accept)
+        layout.addWidget(close_button)
+        dialog.exec()
 
     def show_audit_logs(self):
         if not self.is_admin:
