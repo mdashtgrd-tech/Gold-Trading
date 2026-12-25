@@ -1,389 +1,235 @@
-
+from decimal import Decimal, InvalidOperation
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QWidget, QLabel, QPushButton,
-    QVBoxLayout, QHBoxLayout, QFrame,
-    QGridLayout, QTableWidget,
-    QTableWidgetItem, QHeaderView
+    QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QFrame,
+    QGridLayout, QTableWidget, QTableWidgetItem, QHeaderView,
+    QMessageBox, QInputDialog, QLineEdit
 )
-
+from sqlalchemy import select, func
 from gold_trade.ui.price_chart import PriceChart
 from gold_trade.database.connection import SessionLocal
 from gold_trade.services.gold_price_service import GoldPriceService
+from gold_trade.services.auth_service import RBACService
+from gold_trade.models.Wallet import Wallet
+from gold_trade.models.Order import Order
+from gold_trade.models.users import User
+from gold_trade.models.RBAC import Role, UserRole
 
 
 class Dashboard(QWidget):
-
-    def __init__(self):
+    def __init__(self, user):
         super().__init__()
-
+        self.user = user
+        self.is_admin = False
         self.setWindowTitle("سامانه معاملات طلا")
         self.resize(1450, 900)
-
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-
-        self.price_value_label = None
-        self.chart = None
-
+        self.cards = {}
         self.setStyleSheet("""
-            QWidget {
-                background-color: #111315;
-                color: #EAEAEA;
-                font-family: Tahoma;
-            }
-
-            QFrame#sidebar {
-                background-color: #191B1F;
-                border-left: 1px solid #303238;
-            }
-
-            QLabel#brand {
-                color: #D6B45C;
-                font-size: 22px;
-                font-weight: bold;
-            }
-
-            QLabel#page_title {
-                font-size: 24px;
-                font-weight: bold;
-            }
-
-            QLabel#muted {
-                color: #92959B;
-                font-size: 12px;
-            }
-
-            QFrame#card {
-                background-color: #1B1E22;
-                border: 1px solid #303238;
-                border-radius: 12px;
-            }
-
-            QLabel#card_title {
-                color: #A5A7AC;
-                font-size: 13px;
-            }
-
-            QLabel#card_value {
-                color: #E4C477;
-                font-size: 22px;
-                font-weight: bold;
-            }
-
-            QPushButton#nav {
-                background-color: transparent;
-                color: #B9BBC0;
-                border: none;
-                border-radius: 7px;
-                padding: 13px;
-                text-align: right;
-                font-size: 14px;
-            }
-
-            QPushButton#nav:hover {
-                background-color: #292B30;
-                color: #E4C477;
-            }
-
-            QPushButton#active {
-                background-color: #332D20;
-                color: #E4C477;
-                border: none;
-                border-radius: 7px;
-                padding: 13px;
-                text-align: right;
-                font-size: 14px;
-            }
-
-            QTableWidget {
-                background-color: #1B1E22;
-                border: 1px solid #303238;
-                border-radius: 8px;
-                gridline-color: #303238;
-                selection-background-color: #332D20;
-            }
-
-            QHeaderView::section {
-                background-color: #22252A;
-                color: #D6B45C;
-                padding: 10px;
-                border: none;
-            }
-
-            QTableWidget::item {
-                padding: 8px;
-            }
+            QWidget { background:#111315; color:#EAEAEA; font-family:Tahoma; }
+            QFrame#sidebar { background:#191B1F; border-left:1px solid #303238; }
+            QLabel#brand { color:#D6B45C; font-size:22px; font-weight:bold; }
+            QLabel#page_title { font-size:23px; font-weight:bold; }
+            QLabel#muted { color:#92959B; font-size:12px; }
+            QFrame#card { background:#1B1E22; border:1px solid #303238; border-radius:12px; }
+            QLabel#card_title { color:#A5A7AC; font-size:13px; }
+            QLabel#card_value { color:#E4C477; font-size:21px; font-weight:bold; }
+            QPushButton { background:#292B30; color:#E4C477; border:0; border-radius:7px; padding:10px; }
+            QPushButton:hover { background:#3a3427; }
+            QTableWidget { background:#1B1E22; border:1px solid #303238; gridline-color:#303238; }
+            QHeaderView::section { background:#22252A; color:#D6B45C; padding:9px; border:0; }
         """)
-
-        self.setup_ui()
-
-        # به‌روزرسانی اولیه قیمت و نمودار
+        self._check_admin()
+        self._build_ui()
         self.refresh_dashboard()
-
-        # بررسی قیمت جدید هر ۶۰ ثانیه
         self.refresh_timer = QTimer(self)
-        self.refresh_timer.timeout.connect(
-            self.refresh_dashboard
-        )
+        self.refresh_timer.timeout.connect(self.refresh_dashboard)
         self.refresh_timer.start(60000)
 
-    def to_persian(self, value):
-        return str(value).translate(
-            str.maketrans(
-                "0123456789,",
-                "۰۱۲۳۴۵۶۷۸۹٬"
-            )
-        )
+    def _check_admin(self):
+        with SessionLocal() as db:
+            self.is_admin = RBACService.has_permission(db, self.user.id, "dashboard.admin.read")
 
-    def create_card(self, title, value, subtitle, price_card=False):
+    @staticmethod
+    def _persian(value):
+        return str(value).translate(str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬"))
 
-        card = QFrame()
-        card.setObjectName("card")
-
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 18, 18, 18)
-        layout.setSpacing(10)
-
+    def _card(self, key, title, initial="—", subtitle=""):
+        frame = QFrame()
+        frame.setObjectName("card")
+        layout = QVBoxLayout(frame)
         title_label = QLabel(title)
         title_label.setObjectName("card_title")
-
-        value_label = QLabel(value)
-        value_label.setObjectName("card_value")
-
-        subtitle_label = QLabel(subtitle)
-        subtitle_label.setObjectName("muted")
-
+        value = QLabel(initial)
+        value.setObjectName("card_value")
+        note = QLabel(subtitle)
+        note.setObjectName("muted")
         layout.addWidget(title_label)
-        layout.addWidget(value_label)
-        layout.addWidget(subtitle_label)
+        layout.addWidget(value)
+        layout.addWidget(note)
+        self.cards[key] = value
+        return frame
 
-        if price_card:
-            self.price_value_label = value_label
-
-        return card
-
-    def get_price_history(self, db):
-
-        return GoldPriceService.get_price_history(
-            db,
-            limit=30
-        )
-
-    def refresh_dashboard(self):
-
-        db = SessionLocal()
-
-        try:
-            try:
-                price, saved = GoldPriceService.sync_online_price(db)
-
-                if saved:
-                    print("قیمت جدید ذخیره شد:", price.price_per_gram)
-
-            except Exception as error:
-                print("خطا در دریافت قیمت آنلاین:", error)
-
-            latest_price = GoldPriceService.get_latest_price(db)
-            history = self.get_price_history(db)
-
-            if latest_price is not None:
-                formatted_price = f"{latest_price.price_per_gram:,.0f}"
-                self.price_value_label.setText(
-                    self.to_persian(formatted_price) + " تومان"
-                )
-            else:
-                self.price_value_label.setText("ثبت نشده")
-
-            self.chart.update_history(history)
-
-        except Exception as error:
-            print("خطا در به‌روزرسانی داشبورد:", error)
-
-        finally:
-            db.close()
-
-    def setup_ui(self):
-
-        main_layout = QHBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-
-        # نوار کناری
-
+    def _build_ui(self):
+        root = QHBoxLayout(self)
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(230)
-
-        side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(18, 25, 18, 20)
-        side_layout.setSpacing(12)
-
+        sidebar.setFixedWidth(205)
+        side = QVBoxLayout(sidebar)
         brand = QLabel("تجارت طلا")
         brand.setObjectName("brand")
-
-        side_layout.addWidget(brand)
-        side_layout.addSpacing(30)
-
-        menu_items = [
-            "داشبورد",
-            "خرید طلا",
-            "فروش طلا",
-            "کیف پول",
-            "سفارش‌ها",
-            "تراکنش‌ها",
-            "گزارش‌ها",
-            "تنظیمات"
-        ]
-
-        for index, item in enumerate(menu_items):
-
-            button = QPushButton(item)
-
-            if index == 0:
-                button.setObjectName("active")
-            else:
-                button.setObjectName("nav")
-
-            side_layout.addWidget(button)
-
-        side_layout.addStretch()
-
-        version = QLabel("نسخه ۱.۰")
-        version.setObjectName("muted")
-
-        side_layout.addWidget(version)
-
-        # بخش اصلی
+        side.addWidget(brand)
+        side.addSpacing(20)
+        for text, callback in [
+            ("داشبورد", self.refresh_dashboard),
+            ("خرید طلا", lambda: self.create_order("buy")),
+            ("فروش طلا", lambda: self.create_order("sell")),
+            ("سفارش‌های من", self.show_my_orders),
+        ]:
+            button = QPushButton(text)
+            button.clicked.connect(callback)
+            side.addWidget(button)
+        if self.is_admin:
+            admin = QPushButton("مدیریت کاربران")
+            admin.clicked.connect(self.show_users)
+            side.addWidget(admin)
+            all_orders = QPushButton("همه سفارش‌ها")
+            all_orders.clicked.connect(self.show_all_orders)
+            side.addWidget(all_orders)
+        side.addStretch()
+        logout = QPushButton("خروج")
+        logout.clicked.connect(self.close)
+        side.addWidget(logout)
+        root.addWidget(side)
 
         content = QWidget()
-
-        content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(30, 25, 30, 25)
-        content_layout.setSpacing(20)
-
-        # سربرگ
-
+        layout = QVBoxLayout(content)
         header = QHBoxLayout()
-
-        title = QLabel("داشبورد")
+        title = QLabel("داشبورد مدیریت" if self.is_admin else "داشبورد کاربر")
         title.setObjectName("page_title")
-
-        user = QLabel("مدیر سیستم")
-        user.setObjectName("muted")
-
+        welcome = QLabel(f"{self.user.full_name}  |  {self.user.username}")
+        welcome.setObjectName("muted")
         header.addWidget(title)
         header.addStretch()
-        header.addWidget(user)
+        header.addWidget(welcome)
+        layout.addLayout(header)
 
-        content_layout.addLayout(header)
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        grid.addWidget(self._card("price", "قیمت هر گرم طلای ۱۸ عیار", "در حال دریافت...", "تومان"), 0, 0)
+        if self.is_admin:
+            grid.addWidget(self._card("users", "تعداد کاربران"), 0, 1)
+            grid.addWidget(self._card("orders", "تعداد سفارش‌ها"), 0, 2)
+            grid.addWidget(self._card("pending", "سفارش‌های در انتظار"), 0, 3)
+        else:
+            grid.addWidget(self._card("gold", "موجودی طلا", subtitle="گرم"), 0, 1)
+            grid.addWidget(self._card("cash", "موجودی نقدی", subtitle="تومان"), 0, 2)
+            grid.addWidget(self._card("asset", "ارزش تخمینی دارایی", subtitle="تومان"), 0, 3)
+        layout.addLayout(grid)
 
-        # کارت‌ها
-
-        cards = QGridLayout()
-        cards.setSpacing(15)
-
-        cards.addWidget(
-            self.create_card(
-                "قیمت هر گرم طلا",
-                "در حال دریافت...",
-                "قیمت آنلاین طلای ۱۸ عیار",
-                price_card=True
-            ), 0, 0
-        )
-
-        cards.addWidget(
-            self.create_card(
-                "موجودی طلا",
-                "۱۲۵.۵۰۰ گرم",
-                "موجودی قابل استفاده"
-            ), 0, 1
-        )
-
-        cards.addWidget(
-            self.create_card(
-                "موجودی نقدی",
-                "۸۵,۰۰۰,۰۰۰ تومان",
-                "موجودی کیف پول"
-            ), 0, 2
-        )
-
-        cards.addWidget(
-            self.create_card(
-                "ارزش کل دارایی",
-                "۱,۰۷۰,۰۰۰,۰۰۰ تومان",
-                "ارزش تخمینی دارایی"
-            ), 0, 3
-        )
-
-        content_layout.addLayout(cards)
-
-        # نمودار
-
-        chart_card = QFrame()
-        chart_card.setObjectName("card")
-        chart_card.setMinimumHeight(300)
-
-        chart_layout = QVBoxLayout(chart_card)
-        chart_layout.setContentsMargins(18, 15, 18, 15)
-
-        chart_title = QLabel("نمودار تغییرات قیمت طلا")
-        chart_title.setObjectName("page_title")
-
+        chart_frame = QFrame()
+        chart_frame.setObjectName("card")
+        chart_layout = QVBoxLayout(chart_frame)
         self.chart = PriceChart([])
-        self.chart.setMinimumHeight(280)
+        chart_layout.addWidget(self.chart)
+        layout.addWidget(chart_frame, 2)
 
-        chart_layout.addWidget(chart_title)
-        chart_layout.addWidget(self.chart, 1)
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["شناسه", "نوع", "مقدار (گرم)", "قیمت هر گرم", "وضعیت"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        layout.addWidget(QLabel("آخرین سفارش‌ها"))
+        layout.addWidget(self.table, 2)
+        root.addWidget(content, 1)
 
-        content_layout.addWidget(chart_card, 3)
+    def refresh_dashboard(self):
+        with SessionLocal() as db:
+            try:
+                GoldPriceService.sync_online_price(db)
+            except Exception:
+                pass
+            latest = GoldPriceService.get_latest_price(db)
+            history = list(reversed(GoldPriceService.get_price_history(db, 30)))
+            price = Decimal(str(latest.price_per_gram)) if latest else None
+            self.cards["price"].setText(self._persian(f"{price:,.0f}") if price else "ثبت نشده")
+            self.chart.update_history(history)
+            if self.is_admin:
+                self.cards["users"].setText(self._persian(db.scalar(select(func.count(User.id))) or 0))
+                self.cards["orders"].setText(self._persian(db.scalar(select(func.count(Order.id))) or 0))
+                self.cards["pending"].setText(self._persian(db.scalar(select(func.count(Order.id)).where(Order.status == "pending")) or 0))
+                orders = db.scalars(select(Order).order_by(Order.created_at.desc()).limit(10)).all()
+            else:
+                wallet = db.scalar(select(Wallet).where(Wallet.user_id == self.user.id))
+                gold = Decimal(str(wallet.gold_balance)) if wallet else Decimal("0")
+                cash = Decimal(str(wallet.toman_balance)) if wallet else Decimal("0")
+                self.cards["gold"].setText(self._persian(f"{gold:,.3f}"))
+                self.cards["cash"].setText(self._persian(f"{cash:,.0f}"))
+                total = gold * price + cash if price is not None else None
+                self.cards["asset"].setText(self._persian(f"{total:,.0f}") if total is not None else "نامشخص")
+                orders = db.scalars(select(Order).where(Order.user_id == self.user.id).order_by(Order.created_at.desc()).limit(10)).all()
+            self._fill_orders(orders)
 
-        # جدول معاملات
+    def _fill_orders(self, orders):
+        self.table.setRowCount(len(orders))
+        labels = {"buy": "خرید", "sell": "فروش", "pending": "در انتظار", "completed": "تکمیل‌شده", "cancelled": "لغوشده", "rejected": "ردشده"}
+        for row, order in enumerate(orders):
+            values = [order.id, labels.get(order.order_type, order.order_type),
+                      self._persian(f"{order.quantity:,.3f}"),
+                      self._persian(f"{order.price_per_gram:,.0f}"),
+                      labels.get(order.status, order.status)]
+            for col, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(row, col, item)
 
-        table_title = QLabel("آخرین معاملات")
-        table_title.setObjectName("page_title")
+    def create_order(self, order_type):
+        with SessionLocal() as db:
+            if not RBACService.has_permission(db, self.user.id, "orders.create"):
+                QMessageBox.warning(self, "عدم دسترسی", "مجوز ثبت سفارش ندارید.")
+                return
+            latest = GoldPriceService.get_latest_price(db)
+            if latest is None:
+                QMessageBox.warning(self, "قیمت ناموجود", "ابتدا قیمت معتبر طلا باید ثبت شود.")
+                return
+            quantity, ok = QInputDialog.getText(self, "ثبت سفارش", "مقدار طلا به گرم:")
+            if not ok:
+                return
+            try:
+                amount = Decimal(quantity.strip())
+                if not amount.is_finite() or amount <= 0:
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError):
+                QMessageBox.warning(self, "مقدار نامعتبر", "مقدار باید عددی مثبت باشد.")
+                return
+            order = Order(user_id=self.user.id, order_type=order_type,
+                          quantity=amount, price_per_gram=latest.price_per_gram, status="pending")
+            db.add(order)
+            db.commit()
+        QMessageBox.information(self, "ثبت سفارش", "سفارش با موفقیت ثبت شد.")
+        self.refresh_dashboard()
 
-        content_layout.addWidget(table_title)
+    def show_my_orders(self):
+        self.refresh_dashboard()
 
-        table = QTableWidget(4, 4)
+    def show_all_orders(self):
+        if not self.is_admin:
+            return
+        with SessionLocal() as db:
+            orders = db.scalars(select(Order).order_by(Order.created_at.desc()).limit(500)).all()
+            self._fill_orders(orders)
 
-        table.setHorizontalHeaderLabels([
-            "نوع معامله",
-            "مقدار",
-            "قیمت",
-            "وضعیت"
-        ])
-
-        data = [
-            ["خرید", "۲.۵۰۰ گرم", "۷,۸۰۰,۰۰۰ تومان", "تکمیل شده"],
-            ["فروش", "۱.۲۰۰ گرم", "۷,۸۲۰,۰۰۰ تومان", "تکمیل شده"],
-            ["خرید", "۵.۰۰۰ گرم", "۷,۷۵۰,۰۰۰ تومان", "در انتظار"],
-            ["خرید", "۱.۰۰۰ گرم", "۷,۷۹۰,۰۰۰ تومان", "تکمیل شده"]
-        ]
-
-        for row, values in enumerate(data):
-
-            for column, value in enumerate(values):
-
-                item = QTableWidgetItem(value)
-
-                item.setTextAlignment(
-                    Qt.AlignmentFlag.AlignCenter
-                )
-
-                table.setItem(row, column, item)
-
-        table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-
-        table.verticalHeader().setVisible(False)
-        table.setMinimumHeight(190)
-
-        content_layout.addWidget(table, 2)
-
-        main_layout.addWidget(sidebar)
-        main_layout.addWidget(content)
-
-
-
-
+    def show_users(self):
+        if not self.is_admin:
+            return
+        with SessionLocal() as db:
+            users = db.scalars(select(User).order_by(User.created_at.desc()).limit(500)).all()
+            rows = []
+            for user in users:
+                roles = db.scalars(select(Role.name).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id)).all()
+                rows.append([user.id, user.full_name, user.username, user.email, "، ".join(roles), "فعال" if user.is_active else "غیرفعال"])
+        self.table.setColumnCount(6)
+        self.table.setHorizontalHeaderLabels(["شناسه", "نام", "نام کاربری", "ایمیل", "نقش‌ها", "وضعیت"])
+        self.table.setRowCount(len(rows))
+        for row, values in enumerate(rows):
+            for col, value in enumerate(values):
+                self.table.setItem(row, col, QTableWidgetItem(str(value)))
