@@ -8,7 +8,7 @@ from gold_trade.models.Wallet import Wallet
 from gold_trade.models.Order import Order
 from gold_trade.models.RBAC import Role, Permission, UserRole, RolePermission, AuditLog
 from gold_trade.services.auth_service import AuthService, RBACService
-from gold_trade.services.trading_service import OrderService, AccountService, AuditService
+from gold_trade.services.trading_service import OrderService, AccountService, AuditService, UserService
 
 
 class WorkflowTests(unittest.TestCase):
@@ -108,6 +108,23 @@ class WorkflowTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             AuditService.list_for_admin(self.db, self.a.id)
         AuditService.list_for_admin(self.db, self.admin_user.id)
+
+    def test_user_listing_search_requires_admin_and_filters(self):
+        found = UserService.list_for_admin(self.db, self.admin_user.id, search_text="usera")
+        self.assertEqual([u.id for u in found], [self.a.id])
+        with self.assertRaises(PermissionError):
+            UserService.list_for_admin(self.db, self.a.id)
+
+    def test_admin_can_create_customer_and_audit_event(self):
+        created = UserService.create_by_admin(
+            self.db, self.admin_user.id, "newcustomer", "newcustomer@example.com",
+            "کاربر جدید", "StrongPass123"
+        )
+        self.assertEqual(created.role, "customer")
+        self.assertIsNotNone(self.db.scalar(select(Wallet).where(Wallet.user_id == created.id)))
+        self.assertTrue(self.db.scalar(select(AuditLog).where(
+            AuditLog.action == "user.created", AuditLog.entity_id == created.id
+        )))
 
 
 if __name__ == "__main__":
