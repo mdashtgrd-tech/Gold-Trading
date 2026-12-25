@@ -14,46 +14,29 @@ class AuthWindow(QDialog):
         initialize_database()
         self.user = None
         self.setWindowTitle("ورود به سامانه معاملات طلا")
-        self.setMinimumSize(560, 470)
+        self.setMinimumWidth(420)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setStyleSheet("""
-            QDialog, QWidget { background: #080808; color: #F1EEE7; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
-            QTabWidget::pane { background: #111111; border: 1px solid #3B3020; border-radius: 13px; top: -1px; }
-            QTabBar::tab { background: #0D0D0D; color: #8195AA; padding: 13px 30px; margin-left: 5px; border: 1px solid #3B3020; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
-            QTabBar::tab:selected { background: #211A10; color: #E8B94F; border-color: #C99B3B; font-weight: 800; }
-            QLineEdit { background: #0D0D0D; color: #F1F5F9; border: 1px solid #5A482B; border-radius: 8px; padding: 12px; min-height: 20px; selection-background-color: #7A5A27; }
-            QLineEdit:focus { border: 1px solid #D6A843; }
-            QPushButton { padding: 12px 16px; background: #D5AE5D; color: #111827; border: 0; border-radius: 8px; font-weight: 850; min-height: 22px; }
-            QPushButton:hover { background: #E8C978; }
-            QPushButton:pressed { background: #B88D3E; }
-            QLabel { color: #DDE7F1; }
+            QDialog, QWidget { background:#111315; color:#eeeeee; font-family:Tahoma; }
+            QLineEdit { padding:10px; border:1px solid #444; border-radius:6px; background:#202328; }
+            QPushButton { padding:11px; background:#b99545; color:#111; border:0; border-radius:6px; font-weight:bold; }
+            QTabWidget::pane { border:1px solid #383838; }
         """)
         tabs = QTabWidget()
         tabs.addTab(self._login_tab(), "ورود")
         tabs.addTab(self._register_tab(), "ثبت‌نام")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 22, 24, 24)
-        layout.setSpacing(18)
         heading = QLabel("سامانه معاملات طلا")
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        heading.setStyleSheet("font-size:28px;font-weight:900;color:#E8B94F;padding:16px 8px 3px")
-        tagline = QLabel("MARKET TERMINAL  ·  سامانه هوشمند معاملات طلا")
-        tagline.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        tagline.setStyleSheet("color:#8296AC;font-size:9pt;letter-spacing:1px;padding-bottom:10px")
+        heading.setStyleSheet("font-size:22px;font-weight:bold;color:#e4c477;padding:16px")
         layout.addWidget(heading)
-        layout.addWidget(tagline)
         layout.addWidget(tabs)
 
     def _login_tab(self):
         page = QWidget()
         form = QFormLayout(page)
-        form.setContentsMargins(24, 24, 24, 24)
-        form.setHorizontalSpacing(16)
-        form.setVerticalSpacing(16)
         self.login_username = QLineEdit()
-        self.login_username.setPlaceholderText("نام کاربری خود را وارد کنید")
         self.login_password = QLineEdit()
-        self.login_password.setPlaceholderText("رمز عبور")
         self.login_password.setEchoMode(QLineEdit.EchoMode.Password)
         submit = QPushButton("ورود به حساب")
         submit.clicked.connect(self._login)
@@ -65,17 +48,10 @@ class AuthWindow(QDialog):
     def _register_tab(self):
         page = QWidget()
         form = QFormLayout(page)
-        form.setContentsMargins(24, 24, 24, 24)
-        form.setHorizontalSpacing(16)
-        form.setVerticalSpacing(13)
         self.reg_name = QLineEdit()
-        self.reg_name.setPlaceholderText("نام و نام خانوادگی")
         self.reg_username = QLineEdit()
-        self.reg_username.setPlaceholderText("یک نام کاربری انتخاب کنید")
         self.reg_email = QLineEdit()
-        self.reg_email.setPlaceholderText("example@email.com")
         self.reg_password = QLineEdit()
-        self.reg_password.setPlaceholderText("حداقل ۸ نویسه")
         self.reg_password.setEchoMode(QLineEdit.EchoMode.Password)
         self.reg_repeat = QLineEdit()
         self.reg_repeat.setEchoMode(QLineEdit.EchoMode.Password)
