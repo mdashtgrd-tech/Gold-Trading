@@ -64,7 +64,7 @@ class Dashboard(QWidget):
             QHeaderView::section { background: #1A2A3D; color: #E4C474; padding: 11px 7px; border: 0; border-bottom: 1px solid #344B63; font-weight: 800; }
             QLineEdit { background: #0E1927; color: #F1F5F9; border: 1px solid #30465E; border-radius: 8px; padding: 10px; selection-background-color: #45617D; }
             QLineEdit:focus { border: 1px solid #55C5D8; }
-        """))
+        """)
         self._check_admin()
         self._build_ui()
         self.refresh_dashboard()
