@@ -29,22 +29,36 @@ class Dashboard(QWidget):
         self.cards = {}
         self.setStyleSheet("""
             QWidget { background: #0B0E12; color: #E8E6E0; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
-            QFrame#sidebar { background: #11161D; border-left: 1px solid #29313B; border-radius: 18px; }
+            QFrame#sidebar { background: #101720; border: 1px solid #263342; border-radius: 20px; }
+            QFrame#topbar { background: #111923; border: 1px solid #263342; border-radius: 16px; }
+            QLabel#brand_subtitle { color: #78889A; font-size: 8pt; letter-spacing: 1px; }
+            QLabel#eyebrow { color: #C4A65A; font-size: 9pt; font-weight: 700; }
+            QLabel#user_pill { background: #202B37; color: #E8D7A7; border: 1px solid #364454; border-radius: 12px; padding: 9px 14px; }
             QLabel#brand { color: #E5C36B; font-size: 23px; font-weight: 800; padding: 8px 4px; }
             QLabel#page_title { color: #F4F0E7; font-size: 25px; font-weight: 800; padding: 5px 0; }
             QLabel#muted { color: #8993A1; font-size: 9pt; }
-            QFrame#card { background: #151B23; border: 1px solid #28313C; border-radius: 17px; }
+            QFrame#card { background: #151E28; border: 1px solid #2B3948; border-radius: 18px; }
+            QFrame#card:hover { border: 1px solid #78643A; }
             QLabel#card_title { color: #A8B1BD; font-size: 10pt; }
-            QLabel#card_value { color: #E7C66F; font-size: 23px; font-weight: 800; padding-top: 5px; }
+            QLabel#card_value { color: #E7C66F; font-size: 24px; font-weight: 800; padding-top: 5px; }
+            QLabel#section_title { color: #F1EEE7; font-size: 14pt; font-weight: 750; padding: 6px 2px; }
+            QLabel#section_hint { color: #8290A0; font-size: 9pt; }
             QPushButton { background: #252D37; color: #E8D7A7; border: 1px solid #35404D; border-radius: 10px; padding: 11px 14px; font-weight: 600; }
             QPushButton:hover { background: #35404D; border: 1px solid #C6A653; }
             QPushButton:pressed { background: #1B222B; }
             QPushButton#navButton { background: transparent; color: #AEB8C5; border: 1px solid transparent; text-align: right; padding: 12px 14px; }
-            QPushButton#navButton:hover { background: #202832; color: #F0D78F; border: 1px solid #34404D; }
+            QPushButton#navButton:hover { background: #202C39; color: #F0D78F; border: 1px solid #3A4B5D; }
+            QPushButton#navButton:pressed { background: #2A3541; }
+            QPushButton#adminActionButton { background: #202A35; color: #E6D39E; border: 1px solid #394858; border-radius: 10px; padding: 10px 12px; }
+            QPushButton#adminActionButton:hover { background: #303D4A; border-color: #B89A53; }
             QPushButton#logoutButton { background: #2A2022; color: #E6A4A4; border: 1px solid #503337; }
             QPushButton#logoutButton:hover { background: #40282C; }
             QTableWidget { background: #141A22; alternate-background-color: #19212B; color: #E3E7EC; border: 1px solid #2B3541; border-radius: 12px; gridline-color: transparent; selection-background-color: #514426; selection-color: #FFF4D5; padding: 6px; }
-            QTableWidget::item { padding: 9px; border-bottom: 1px solid #252E39; }
+            QTableWidget::item { padding: 11px 9px; border-bottom: 1px solid #252E39; }
+            QTableWidget::item:selected { background: #514426; color: #FFF4D5; }
+            QScrollBar:vertical { background: #111923; width: 10px; margin: 3px; border-radius: 5px; }
+            QScrollBar::handle:vertical { background: #455364; min-height: 24px; border-radius: 5px; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
             QHeaderView::section { background: #202833; color: #E3C36F; padding: 12px 8px; border: 0; font-weight: 700; }
             QLineEdit { background: #151B23; color: #F1F1EE; border: 1px solid #35404D; border-radius: 9px; padding: 10px; selection-background-color: #8C7135; }
         """)
@@ -94,8 +108,17 @@ class Dashboard(QWidget):
         side.setSpacing(8)
         brand = QLabel("تجارت طلا")
         brand.setObjectName("brand")
+        brand.setAlignment(Qt.AlignmentFlag.AlignRight)
         side.addWidget(brand)
-        side.addSpacing(20)
+        brand_note = QLabel("GOLD TRADING PLATFORM")
+        brand_note.setObjectName("brand_subtitle")
+        side.addWidget(brand_note)
+        side.addSpacing(22)
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        divider.setStyleSheet("color: #293746;")
+        side.addWidget(divider)
+        side.addSpacing(10)
         for text, callback in [
             ("داشبورد", self.refresh_dashboard),
             ("خرید طلا", lambda: self.create_order("buy")),
@@ -133,14 +156,23 @@ class Dashboard(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(16)
         header = QHBoxLayout()
+        topbar = QFrame()
+        topbar.setObjectName("topbar")
+        top_layout = QHBoxLayout(topbar)
+        top_layout.setContentsMargins(20, 13, 20, 13)
+        title_stack = QVBoxLayout()
+        eyebrow = QLabel("پنل مدیریتی" if self.is_admin else "پنل مشتری")
+        eyebrow.setObjectName("eyebrow")
         title = QLabel("داشبورد مدیریت" if self.is_admin else "داشبورد کاربر")
         title.setObjectName("page_title")
-        welcome = QLabel(f"{self.user.full_name}  |  {self.user.username}")
-        welcome.setObjectName("muted")
-        header.addWidget(title)
-        header.addStretch()
-        header.addWidget(welcome)
-        layout.addLayout(header)
+        title_stack.addWidget(eyebrow)
+        title_stack.addWidget(title)
+        top_layout.addLayout(title_stack)
+        top_layout.addStretch()
+        welcome = QLabel(f"{self.user.full_name}  ·  @{self.user.username}")
+        welcome.setObjectName("user_pill")
+        top_layout.addWidget(welcome)
+        layout.addWidget(topbar)
 
         grid = QGridLayout()
         grid.setSpacing(12)
@@ -169,8 +201,13 @@ class Dashboard(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.table.setShowGrid(False)
         self.table.setMinimumHeight(220)
-        layout.addWidget(QLabel("آخرین سفارش‌ها"))
+        orders_heading = QLabel("آخرین سفارش‌ها")
+        orders_heading.setObjectName("section_title")
+        layout.addWidget(orders_heading)
+        self.table.setMinimumHeight(235)
         layout.addWidget(self.table, 2)
         self.admin_actions = QHBoxLayout()
         for caption, handler in [
