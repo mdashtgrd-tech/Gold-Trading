@@ -1,33 +1,19 @@
-
 import sys
-
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
-
-from gold_trade.ui.splash_screen import SplashScreen
+from PySide6.QtWidgets import QApplication, QMessageBox
+from gold_trade.ui.auth_window import AuthWindow
 from gold_trade.ui.dashboard import Dashboard
 
 
 def main():
     app = QApplication(sys.argv)
-
-    splash = SplashScreen()
-    splash.show()
-
-    def open_dashboard():
-        dashboard = Dashboard()
-        dashboard.show()
-
-        app.dashboard = dashboard
-        splash.close()
-
-    QTimer.singleShot(3500, open_dashboard)
-
+    app.setApplicationName("سامانه معاملات طلا")
+    auth = AuthWindow()
+    if auth.exec() != AuthWindow.DialogCode.Accepted or auth.user is None:
+        return
+    window = Dashboard(auth.user)
+    window.show()
     sys.exit(app.exec())
 
 
 if __name__ == "__main__":
     main()
-
-
-
