@@ -10,6 +10,7 @@ from gold_trade.ui.price_chart import PriceChart
 from gold_trade.database.connection import SessionLocal
 from gold_trade.services.gold_price_service import GoldPriceService
 from gold_trade.services.auth_service import RBACService, AuthService, AuthError
+from gold_trade.services.trading_service import OrderService, AccountService, AuditService
 from gold_trade.models.Wallet import Wallet
 from gold_trade.models.Order import Order
 from gold_trade.models.users import User
@@ -85,6 +86,8 @@ class Dashboard(QWidget):
             ("خرید طلا", lambda: self.create_order("buy")),
             ("فروش طلا", lambda: self.create_order("sell")),
             ("سفارش‌های من", self.show_my_orders),
+            ("لغو سفارش انتخاب‌شده", self.cancel_selected_order),
+            ("ویرایش پروفایل", self.edit_profile),
         ]:
             button = QPushButton(text)
             button.clicked.connect(callback)
@@ -146,6 +149,8 @@ class Dashboard(QWidget):
             ("فعال/غیرفعال‌سازی", self.toggle_user),
             ("افزودن نقش", self.assign_user_role),
             ("حذف نقش", self.revoke_user_role),
+            ("رد سفارش انتخاب‌شده", self.reject_selected_order),
+            ("گزارش فعالیت‌ها", self.show_audit_logs),
         ]:
             action = QPushButton(caption)
             action.clicked.connect(handler)
@@ -217,11 +222,12 @@ class Dashboard(QWidget):
             except (InvalidOperation, ValueError):
                 QMessageBox.warning(self, "مقدار نامعتبر", "مقدار باید عددی مثبت باشد.")
                 return
-            order = Order(user_id=self.user.id, order_type=order_type,
-                          quantity=amount, price_per_gram=latest.price_per_gram, status="pending")
-            db.add(order)
-            db.commit()
-        QMessageBox.information(self, "ثبت سفارش", "سفارش با موفقیت ثبت شد.")
+            try:
+                OrderService.create_order(db, self.user.id, order_type, amount, latest.price_per_gram)
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(self, "ثبت سفارش ناموفق", str(error))
+                return
+        QMessageBox.information(self, "ثبت سفارش", "سفارش با وضعیت «در انتظار» ثبت شد؛ موجودی کیف پول تغییر نکرده است.")
         self.refresh_dashboard()
 
     def show_my_orders(self):
@@ -231,7 +237,11 @@ class Dashboard(QWidget):
         if not self.is_admin:
             return
         with SessionLocal() as db:
-            orders = db.scalars(select(Order).order_by(Order.created_at.desc()).limit(500)).all()
+            try:
+                orders = OrderService.list_all(db, self.user.id)
+            except PermissionError as error:
+                QMessageBox.warning(self, "عدم دسترسی", str(error))
+                return
             self._fill_orders(orders)
 
     def show_users(self):
@@ -325,3 +335,83 @@ class Dashboard(QWidget):
 
     def revoke_user_role(self):
         self._change_role(True)
+
+
+    def _selected_record_id(self):
+        row = self.table.currentRow()
+        if row < 0 or self.table.item(row, 0) is None:
+            QMessageBox.warning(self, "انتخاب رکورد", "ابتدا یک ردیف را انتخاب کنید.")
+            return None
+        try:
+            return int(self.table.item(row, 0).text())
+        except ValueError:
+            QMessageBox.warning(self, "انتخاب نامعتبر", "ابتدا جدول مربوط را باز کنید.")
+            return None
+
+    def cancel_selected_order(self):
+        if self.is_admin:
+            QMessageBox.information(self, "لغو سفارش", "این عملیات برای حساب کاربر عادی است.")
+            return
+        order_id = self._selected_record_id()
+        if order_id is None:
+            return
+        with SessionLocal() as db:
+            try:
+                OrderService.cancel_own(db, self.user.id, order_id)
+                QMessageBox.information(self, "موفق", "سفارش لغو شد.")
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(self, "لغو ناموفق", str(error))
+        self.refresh_dashboard()
+
+    def reject_selected_order(self):
+        if not self.is_admin:
+            return
+        order_id = self._selected_record_id()
+        if order_id is None:
+            return
+        with SessionLocal() as db:
+            try:
+                OrderService.set_admin_status(db, self.user.id, order_id, "rejected")
+                QMessageBox.information(self, "موفق", "سفارش رد شد؛ هیچ وجه یا موجودی جابه‌جا نشد.")
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(self, "عملیات ناموفق", str(error))
+        self.show_all_orders()
+
+    def edit_profile(self):
+        with SessionLocal() as db:
+            current = db.get(User, self.user.id)
+            if current is None or not current.is_active:
+                QMessageBox.warning(self, "حساب", "حساب کاربری فعال نیست.")
+                self.close()
+                return
+            name, ok = QInputDialog.getText(self, "ویرایش پروفایل", "نام کامل:", text=current.full_name)
+            if not ok:
+                return
+            email, ok = QInputDialog.getText(self, "ویرایش پروفایل", "ایمیل:", text=current.email)
+            if not ok:
+                return
+            try:
+                AccountService.update_profile(db, self.user.id, name, email)
+                self.user.full_name = name.strip()
+                QMessageBox.information(self, "موفق", "پروفایل به‌روزرسانی شد.")
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(self, "خطا", str(error))
+        self.refresh_dashboard()
+
+    def show_audit_logs(self):
+        if not self.is_admin:
+            return
+        with SessionLocal() as db:
+            try:
+                logs = AuditService.list_for_admin(db, self.user.id, limit=200)
+            except PermissionError as error:
+                QMessageBox.warning(self, "عدم دسترسی", str(error))
+                return
+        self.table.setColumnCount(5)
+        self.table.setHorizontalHeaderLabels(["شناسه", "عامل", "رویداد", "موجودیت", "زمان"])
+        self.table.setRowCount(len(logs))
+        for row, log in enumerate(logs):
+            values = [log.id, log.actor_user_id or "سیستم", log.action,
+                      f"{log.entity_type or ''} #{log.entity_id or ''}", log.created_at]
+            for col, value in enumerate(values):
+                self.table.setItem(row, col, QTableWidgetItem(str(value)))
