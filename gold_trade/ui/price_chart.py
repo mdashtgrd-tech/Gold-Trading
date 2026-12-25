@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 
 class PriceChart(QWidget):
@@ -76,7 +76,7 @@ class PriceChart(QWidget):
             for side in ("top", "right", "left"):
                 ax.spines[side].set_visible(False)
             ax.spines["bottom"].set_color("#344252")
-            ax.yaxis.set_major_locator(__import__("matplotlib").ticker.MaxNLocator(5))
+            ax.yaxis.set_major_locator(MaxNLocator(5))
             latest = prices[-1]
             ax.annotate(
                 self.to_persian(f"{latest:,.0f}"),
