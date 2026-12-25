@@ -14,27 +14,37 @@ class AuthWindow(QDialog):
         initialize_database()
         self.user = None
         self.setWindowTitle("ورود به سامانه معاملات طلا")
-        self.setMinimumWidth(420)
+        self.setMinimumSize(520, 430)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setStyleSheet("""
-            QDialog, QWidget { background:#111315; color:#eeeeee; font-family:Tahoma; }
-            QLineEdit { padding:10px; border:1px solid #444; border-radius:6px; background:#202328; }
-            QPushButton { padding:11px; background:#b99545; color:#111; border:0; border-radius:6px; font-weight:bold; }
-            QTabWidget::pane { border:1px solid #383838; }
+            QDialog, QWidget { background: #0B0E12; color: #E8E6E0; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
+            QTabWidget::pane { background: #151B23; border: 1px solid #2B3541; border-radius: 13px; top: -1px; }
+            QTabBar::tab { background: #11161D; color: #9DA8B6; padding: 12px 28px; margin-left: 5px; border: 1px solid #29313B; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
+            QTabBar::tab:selected { background: #202833; color: #E7C66F; border-color: #8F753D; font-weight: 700; }
+            QLineEdit { background: #0F141B; color: #F1F1EE; border: 1px solid #35404D; border-radius: 9px; padding: 12px; min-height: 20px; selection-background-color: #8C7135; }
+            QLineEdit:focus { border: 1px solid #C6A653; }
+            QPushButton { padding: 12px 16px; background: #C5A354; color: #17140D; border: 0; border-radius: 9px; font-weight: 800; min-height: 22px; }
+            QPushButton:hover { background: #E0C274; }
+            QPushButton:pressed { background: #A88943; }
         """)
         tabs = QTabWidget()
         tabs.addTab(self._login_tab(), "ورود")
         tabs.addTab(self._register_tab(), "ثبت‌نام")
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 24)
+        layout.setSpacing(18)
         heading = QLabel("سامانه معاملات طلا")
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        heading.setStyleSheet("font-size:22px;font-weight:bold;color:#e4c477;padding:16px")
+        heading.setStyleSheet("font-size:26px;font-weight:800;color:#E7C66F;padding:14px 8px")
         layout.addWidget(heading)
         layout.addWidget(tabs)
 
     def _login_tab(self):
         page = QWidget()
         form = QFormLayout(page)
+        form.setContentsMargins(24, 24, 24, 24)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(16)
         self.login_username = QLineEdit()
         self.login_password = QLineEdit()
         self.login_password.setEchoMode(QLineEdit.EchoMode.Password)
@@ -48,6 +58,9 @@ class AuthWindow(QDialog):
     def _register_tab(self):
         page = QWidget()
         form = QFormLayout(page)
+        form.setContentsMargins(24, 24, 24, 24)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(13)
         self.reg_name = QLineEdit()
         self.reg_username = QLineEdit()
         self.reg_email = QLineEdit()
