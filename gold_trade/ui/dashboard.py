@@ -263,9 +263,9 @@ class Dashboard(QWidget):
         with SessionLocal() as db:
             try:
                 search_text, ok = QInputDialog.getText(self, "جست‌وجوی کاربران", "نام، نام کاربری یا ایمیل (خالی برای همه):")
-            if not ok:
-                return
-            users = UserService.list_for_admin(db, self.user.id, search_text=search_text)
+                if not ok:
+                    return
+                users = UserService.list_for_admin(db, self.user.id, search_text=search_text)
             except PermissionError as error:
                 QMessageBox.warning(self, "عدم دسترسی", str(error))
                 return
@@ -306,7 +306,7 @@ class Dashboard(QWidget):
             try:
                 UserService.create_by_admin(db, self.user.id, username, email, full_name, password)
                 QMessageBox.information(self, "موفق", "کاربر جدید با نقش عادی ساخته شد.")
-            except (AuthError, ValueError) as error:
+            except (AuthError, ValueError, PermissionError) as error:
                 QMessageBox.warning(self, "خطا", str(error))
         self.show_users()
 
