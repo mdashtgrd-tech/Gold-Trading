@@ -27,7 +27,7 @@ class AuthWindow(QDialog):
             QPushButton:hover { background: #E8C978; }
             QPushButton:pressed { background: #B88D3E; }
             QLabel { color: #DDE7F1; }
-        """))
+        """)
         tabs = QTabWidget()
         tabs.addTab(self._login_tab(), "ورود")
         tabs.addTab(self._register_tab(), "ثبت‌نام")
