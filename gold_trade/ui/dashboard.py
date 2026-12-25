@@ -126,7 +126,7 @@ class Dashboard(QWidget):
         logout.setMinimumHeight(44)
         logout.clicked.connect(self.close)
         side.addWidget(logout)
-        root.addWidget(side)
+        root.addWidget(sidebar)
 
         content = QWidget()
         layout = QVBoxLayout(content)
