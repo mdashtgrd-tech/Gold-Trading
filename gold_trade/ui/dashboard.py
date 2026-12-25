@@ -69,6 +69,44 @@ class Dashboard(QWidget):
             QLineEdit { background: #0E1A29; color: #F1F5F9; border: 1px solid #344B63; border-radius: 10px; padding: 11px; selection-background-color: #45617D; }
             QLineEdit:focus { border: 1px solid #66D0D8; }
         """)
+        self.setStyleSheet(self.styleSheet() + """
+            QWidget { background:#0B0E11; color:#EAECEF; }
+            QFrame#sidebar, QFrame#topbar { background:#161A1E; border:1px solid #2B3139; border-radius:14px; }
+            QLabel#brand, QLabel#card_value { color:#F0B90B; }
+            QLabel#brand_mark { background:#F0B90B; color:#0B0E11; border:0; border-radius:12px; }
+            QLabel#brand_subtitle, QLabel#muted, QLabel#section_hint { color:#848E9C; }
+            QLabel#page_title { color:#EAECEF; }
+            QLabel#eyebrow { color:#F0B90B; }
+            QLabel#user_pill { background:#1E2329; color:#EAECEF; border:1px solid #2B3139; }
+            QLabel#market_strip, QLabel#marketHeading { background:#1E2329; color:#B7BDC6; border:1px solid #2B3139; border-radius:9px; padding:10px 13px; }
+            QLabel#marketHeading { color:#F0B90B; font-weight:900; }
+            QFrame#card { background:#161A1E; border:1px solid #2B3139; border-radius:12px; }
+            QFrame#card:hover { background:#1E2329; border:1px solid #F0B90B; }
+            QLabel#card_title { color:#B7BDC6; }
+            QLabel#card_note { color:#848E9C; }
+            QLabel#card_mark { background:#2B3139; color:#F0B90B; border:0; border-radius:8px; }
+            QLabel#section_title { color:#EAECEF; font-size:13pt; font-weight:850; }
+            QLabel#marketTag { color:#848E9C; background:#1E2329; border:1px solid #2B3139; border-radius:6px; padding:5px 8px; font-size:8pt; font-weight:800; }
+            QFrame#tradePanel { background:#161A1E; border:1px solid #2B3139; border-radius:12px; }
+            QLabel#tradeTitle { color:#EAECEF; font-size:16pt; font-weight:900; }
+            QLabel#tradeSubtitle { color:#848E9C; font-size:9pt; }
+            QLabel#tradePrice { color:#F0B90B; background:#1E2329; border:1px solid #2B3139; border-radius:9px; padding:13px 10px; font-size:18pt; font-weight:950; }
+            QLabel#tradeNote { color:#848E9C; background:#1E2329; border:1px solid #2B3139; border-radius:8px; padding:10px; font-size:8pt; }
+            QPushButton { background:#2B3139; color:#EAECEF; border:1px solid #3A4149; border-radius:8px; padding:10px 14px; font-weight:750; }
+            QPushButton:hover { background:#3A4149; border:1px solid #F0B90B; color:#FFFFFF; }
+            QPushButton#buyAction { background:#0ECB81; color:#0B0E11; border:0; font-size:11pt; font-weight:950; }
+            QPushButton#buyAction:hover { background:#2AD69B; }
+            QPushButton#sellAction { background:#F6465D; color:#FFFFFF; border:0; font-size:11pt; font-weight:950; }
+            QPushButton#sellAction:hover { background:#FF6578; }
+            QPushButton#navButton { background:transparent; color:#B7BDC6; border:1px solid transparent; }
+            QPushButton#navButton:hover { background:#1E2329; color:#F0B90B; border:1px solid #2B3139; }
+            QPushButton#logoutButton { background:#2A2025; color:#F6465D; border:1px solid #51313A; }
+            QTableWidget { background:#0B0E11; alternate-background-color:#161A1E; color:#EAECEF; border:1px solid #2B3139; border-radius:10px; gridline-color:transparent; selection-background-color:#2B3139; selection-color:#FFFFFF; }
+            QTableWidget::item { padding:9px 7px; border-bottom:1px solid #1E2329; }
+            QHeaderView::section { background:#1E2329; color:#F0B90B; padding:11px 8px; border:0; border-bottom:1px solid #2B3139; font-weight:850; }
+            QLineEdit, QDoubleSpinBox { background:#0B0E11; color:#EAECEF; border:1px solid #3A4149; border-radius:8px; padding:10px; }
+            QLineEdit:focus, QDoubleSpinBox:focus { border:1px solid #F0B90B; }
+        """)
         self._check_admin()
         self._build_ui()
         self.refresh_dashboard()
@@ -210,27 +248,12 @@ class Dashboard(QWidget):
         market_strip.setObjectName("market_strip")
         layout.addWidget(market_strip)
 
-        quick_actions = QHBoxLayout()
-        quick_actions.setSpacing(10)
-        buy_button = QPushButton("＋  خرید طلا")
-        buy_button.setMinimumHeight(48)
-        buy_button.setStyleSheet("QPushButton{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #F1D58D,stop:1 #B88B42);color:#101722;border:0;border-radius:11px;font-size:10pt;font-weight:950;padding:12px 22px;} QPushButton:hover{background:#F8E3AA;}")
-        buy_button.clicked.connect(lambda: self.create_order("buy"))
-        sell_button = QPushButton("−  فروش طلا")
-        sell_button.setMinimumHeight(48)
-        sell_button.setStyleSheet("QPushButton{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1C514C,stop:1 #15352F);color:#A7E9D1;border:1px solid #34796C;border-radius:11px;font-size:10pt;font-weight:950;padding:12px 22px;} QPushButton:hover{background:#28675E;}")
-        sell_button.clicked.connect(lambda: self.create_order("sell"))
-        account_button = QPushButton("▤  مشاهده حسابداری")
-        account_button.setMinimumHeight(48)
-        account_button.clicked.connect(self.show_accounting)
-        quick_actions.addWidget(buy_button)
-        quick_actions.addWidget(sell_button)
-        quick_actions.addWidget(account_button)
-        quick_actions.addStretch(1)
-        layout.addLayout(quick_actions)
+        market_heading = QLabel("XAU / IRR     |     بازار طلای ۱۸ عیار     |     معاملات نقدی")
+        market_heading.setObjectName("marketHeading")
+        layout.addWidget(market_heading)
 
         grid = QGridLayout()
-        grid.setSpacing(15)
+        grid.setSpacing(10)
         grid.addWidget(self._card("price", "قیمت هر گرم طلای ۱۸ عیار", "در حال دریافت...", "تومان"), 0, 0)
         if self.is_admin:
             grid.addWidget(self._card("users", "تعداد کاربران"), 0, 1)
@@ -242,17 +265,89 @@ class Dashboard(QWidget):
             grid.addWidget(self._card("asset", "ارزش تخمینی دارایی", subtitle="تومان"), 0, 3)
         layout.addLayout(grid)
 
+        market_workspace = QHBoxLayout()
+        market_workspace.setSpacing(12)
+
         chart_frame = QFrame()
         chart_frame.setObjectName("card")
         chart_layout = QVBoxLayout(chart_frame)
-        chart_layout.setContentsMargins(17, 15, 17, 12)
-        chart_layout.setSpacing(4)
-        chart_caption = QLabel("نمودار بازار  |  طلای ۱۸ عیار")
+        chart_layout.setContentsMargins(15, 13, 15, 12)
+        chart_layout.setSpacing(7)
+        chart_header = QHBoxLayout()
+        chart_caption = QLabel("نمودار قیمت")
         chart_caption.setObjectName("section_title")
-        chart_layout.addWidget(chart_caption)
+        chart_header.addWidget(chart_caption)
+        chart_header.addStretch()
+        chart_tag = QLabel("18K GOLD / TOMAN")
+        chart_tag.setObjectName("marketTag")
+        chart_header.addWidget(chart_tag)
+        chart_layout.addLayout(chart_header)
         self.chart = PriceChart([])
-        chart_layout.addWidget(self.chart)
-        layout.addWidget(chart_frame, 2)
+        chart_layout.addWidget(self.chart, 1)
+        market_workspace.addWidget(chart_frame, 7)
+
+        trade_panel = QFrame()
+        trade_panel.setObjectName("tradePanel")
+        trade_panel.setMinimumWidth(255)
+        trade_panel.setMaximumWidth(330)
+        trade_layout = QVBoxLayout(trade_panel)
+        trade_layout.setContentsMargins(17, 17, 17, 17)
+        trade_layout.setSpacing(12)
+
+        trade_title = QLabel("پنل معامله")
+        trade_title.setObjectName("tradeTitle")
+        trade_layout.addWidget(trade_title)
+        trade_subtitle = QLabel("ثبت سفارش خرید یا فروش طلا")
+        trade_subtitle.setObjectName("tradeSubtitle")
+        trade_layout.addWidget(trade_subtitle)
+
+        current_price_caption = QLabel("قیمت لحظه‌ای هر گرم")
+        current_price_caption.setObjectName("tradeSubtitle")
+        trade_layout.addWidget(current_price_caption)
+        self.trade_price_label = QLabel("در حال دریافت...")
+        self.trade_price_label.setObjectName("tradePrice")
+        self.trade_price_label.setWordWrap(True)
+        trade_layout.addWidget(self.trade_price_label)
+
+        trade_divider = QFrame()
+        trade_divider.setFixedHeight(1)
+        trade_divider.setStyleSheet("background:#2B3139;border:0;")
+        trade_layout.addWidget(trade_divider)
+
+        buy_button = QPushButton("خرید طلا")
+        buy_button.setObjectName("buyAction")
+        buy_button.setMinimumHeight(48)
+        buy_button.clicked.connect(lambda: self.create_order("buy"))
+        trade_layout.addWidget(buy_button)
+
+        sell_button = QPushButton("فروش طلا")
+        sell_button.setObjectName("sellAction")
+        sell_button.setMinimumHeight(48)
+        sell_button.clicked.connect(lambda: self.create_order("sell"))
+        trade_layout.addWidget(sell_button)
+
+        account_button = QPushButton("کیف پول و حسابداری")
+        account_button.setMinimumHeight(44)
+        account_button.clicked.connect(self.show_accounting)
+        trade_layout.addWidget(account_button)
+
+        trade_note = QLabel("برای ثبت سفارش، مقدار گرم و کارمزد را در فرم معامله وارد کنید. سفارش‌های ثبت‌شده تا زمان تسویه، موجودی را تغییر نمی‌دهند.")
+        trade_note.setObjectName("tradeNote")
+        trade_note.setWordWrap(True)
+        trade_layout.addWidget(trade_note)
+        trade_layout.addStretch(1)
+        market_workspace.addWidget(trade_panel, 3)
+        layout.addLayout(market_workspace, 3)
+
+        orders_heading_row = QHBoxLayout()
+        orders_heading = QLabel("سفارش‌های اخیر")
+        orders_heading.setObjectName("section_title")
+        orders_heading_row.addWidget(orders_heading)
+        orders_heading_row.addStretch()
+        orders_hint = QLabel("آخرین فعالیت‌های حساب")
+        orders_hint.setObjectName("section_hint")
+        orders_heading_row.addWidget(orders_hint)
+        layout.addLayout(orders_heading_row)
 
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["شناسه", "نوع", "مقدار (گرم)", "قیمت هر گرم", "وضعیت"])
@@ -262,13 +357,8 @@ class Dashboard(QWidget):
         self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.table.setShowGrid(False)
-        self.table.setMinimumHeight(220)
-        orders_heading = QLabel("دفتر سفارش‌ها  |  آخرین فعالیت‌ها")
-        orders_heading.setObjectName("section_title")
-        layout.addWidget(orders_heading)
-        self.table.setMinimumHeight(250)
-        self.table.verticalHeader().setDefaultSectionSize(43)
+        self.table.setMinimumHeight(190)
+        self.table.verticalHeader().setDefaultSectionSize(39)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.table, 2)
         self.admin_actions = QHBoxLayout()
@@ -303,6 +393,8 @@ class Dashboard(QWidget):
             history = list(reversed(GoldPriceService.get_price_history(db, 100)))
             price = Decimal(str(latest.price_per_gram)) if latest else None
             self.cards["price"].setText(self._persian(f"{price:,.0f}") if price else "ثبت نشده")
+            if hasattr(self, "trade_price_label"):
+                self.trade_price_label.setText(self._persian(f"{price:,.0f}") + " تومان" if price else "قیمت ثبت نشده")
             self.chart.update_history(history)
             if self.is_admin:
                 self.cards["users"].setText(self._persian(db.scalar(select(func.count(User.id))) or 0))
