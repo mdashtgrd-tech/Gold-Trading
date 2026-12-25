@@ -615,13 +615,17 @@ class Dashboard(QWidget):
         try:
             with SessionLocal() as db:
                 current = db.get(User, self.user.id)
-                AccountService.update_profile(db, self.user.id, name_input.text(), email_input.text())
                 if new_password.text() or old_password.text() or repeat_password.text():
                     if not old_password.text() or not AuthService.verify_password(old_password.text(), current.password_hash):
                         raise ValueError("رمز عبور فعلی صحیح نیست.")
                     if new_password.text() != repeat_password.text():
                         raise ValueError("تکرار رمز جدید یکسان نیست.")
-                    current.password_hash = AuthService.hash_password(new_password.text())
+                    new_hash = AuthService.hash_password(new_password.text())
+                else:
+                    new_hash = None
+                AccountService.update_profile(db, self.user.id, name_input.text(), email_input.text())
+                if new_hash:
+                    current.password_hash = new_hash
                     db.commit()
                 self.user.full_name = current.full_name
                 self.user.email = current.email
@@ -635,7 +639,10 @@ class Dashboard(QWidget):
         with SessionLocal() as db:
             try:
                 wallet = db.scalar(select(Wallet).where(Wallet.user_id == self.user.id))
-                orders = OrderService.list_own(db, self.user.id, 500)
+                orders = db.scalars(
+                    select(Order).where(Order.user_id == self.user.id)
+                    .order_by(Order.created_at.desc()).limit(500)
+                ).all()
                 latest = GoldPriceService.get_latest_price(db)
             except PermissionError as error:
                 QMessageBox.warning(self, "عدم دسترسی", str(error))
