@@ -14,19 +14,20 @@ class AuthWindow(QDialog):
         initialize_database()
         self.user = None
         self.setWindowTitle("ورود به سامانه معاملات طلا")
-        self.setMinimumSize(520, 430)
+        self.setMinimumSize(560, 470)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setStyleSheet("""
-            QDialog, QWidget { background: #0B0E12; color: #E8E6E0; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
-            QTabWidget::pane { background: #151B23; border: 1px solid #2B3541; border-radius: 13px; top: -1px; }
-            QTabBar::tab { background: #11161D; color: #9DA8B6; padding: 12px 28px; margin-left: 5px; border: 1px solid #29313B; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
-            QTabBar::tab:selected { background: #202833; color: #E7C66F; border-color: #8F753D; font-weight: 700; }
-            QLineEdit { background: #0F141B; color: #F1F1EE; border: 1px solid #35404D; border-radius: 9px; padding: 12px; min-height: 20px; selection-background-color: #8C7135; }
-            QLineEdit:focus { border: 1px solid #C6A653; }
-            QPushButton { padding: 12px 16px; background: #C5A354; color: #17140D; border: 0; border-radius: 9px; font-weight: 800; min-height: 22px; }
-            QPushButton:hover { background: #E0C274; }
-            QPushButton:pressed { background: #A88943; }
-        """)
+            QDialog, QWidget { background: #080D16; color: #E7EDF5; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
+            QTabWidget::pane { background: #101B2A; border: 1px solid #263A50; border-radius: 13px; top: -1px; }
+            QTabBar::tab { background: #0D1724; color: #8195AA; padding: 13px 30px; margin-left: 5px; border: 1px solid #263A50; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
+            QTabBar::tab:selected { background: #17283A; color: #E9C36D; border-color: #C39B4D; font-weight: 800; }
+            QLineEdit { background: #0D1724; color: #F1F5F9; border: 1px solid #30465E; border-radius: 8px; padding: 12px; min-height: 20px; selection-background-color: #45617D; }
+            QLineEdit:focus { border: 1px solid #55C5D8; }
+            QPushButton { padding: 12px 16px; background: #D5AE5D; color: #111827; border: 0; border-radius: 8px; font-weight: 850; min-height: 22px; }
+            QPushButton:hover { background: #E8C978; }
+            QPushButton:pressed { background: #B88D3E; }
+            QLabel { color: #DDE7F1; }
+        """))
         tabs = QTabWidget()
         tabs.addTab(self._login_tab(), "ورود")
         tabs.addTab(self._register_tab(), "ثبت‌نام")
@@ -35,10 +36,10 @@ class AuthWindow(QDialog):
         layout.setSpacing(18)
         heading = QLabel("سامانه معاملات طلا")
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        heading.setStyleSheet("font-size:26px;font-weight:800;color:#E7C66F;padding:14px 8px 2px")
-        tagline = QLabel("تجربه‌ای امن و حرفه‌ای برای مدیریت معاملات طلا")
+        heading.setStyleSheet("font-size:27px;font-weight:900;color:#E9C36D;padding:16px 8px 3px")
+        tagline = QLabel("MARKET TERMINAL  ·  سامانه هوشمند معاملات طلا")
         tagline.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        tagline.setStyleSheet("color:#8794A3;font-size:9pt;padding-bottom:8px")
+        tagline.setStyleSheet("color:#8296AC;font-size:9pt;letter-spacing:1px;padding-bottom:10px")
         layout.addWidget(heading)
         layout.addWidget(tagline)
         layout.addWidget(tabs)
