@@ -9,7 +9,7 @@ class PriceChart(QWidget):
         super().__init__(parent)
         self.price_history = price_history or []
         self.figure = Figure(figsize=(9, 3.2), dpi=110)
-        self.figure.patch.set_facecolor("#101B2A")
+        self.figure.patch.set_facecolor("#111111")
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(self)
@@ -28,13 +28,13 @@ class PriceChart(QWidget):
     def draw_chart(self):
         self.figure.clear()
         ax = self.figure.add_subplot(111)
-        self.figure.patch.set_facecolor("#101B2A")
-        ax.set_facecolor("#101B2A")
+        self.figure.patch.set_facecolor("#111111")
+        ax.set_facecolor("#111111")
 
         if not self.price_history:
             ax.text(
                 0.5, 0.5, "هنوز تاریخچه قیمتی ثبت نشده است",
-                color="#8CD9E2", fontsize=12, ha="center", va="center",
+                color="#BBA77C", fontsize=12, ha="center", va="center",
                 transform=ax.transAxes
             )
             ax.set_xticks([])
@@ -46,16 +46,16 @@ class PriceChart(QWidget):
             x_values = list(range(len(prices)))
 
             ax.plot(
-                x_values, prices, color="#58C4D5", linewidth=2.8,
-                marker="o", markersize=4, markerfacecolor="#B9F0F5",
-                markeredgecolor="#101B2A", markeredgewidth=1.2, zorder=3
+                x_values, prices, color="#E2B64F", linewidth=2.5,
+                marker="o", markersize=4, markerfacecolor="#F3D88D",
+                markeredgecolor="#111111", markeredgewidth=1.2, zorder=3
             )
             baseline = min(prices)
             spread = max(prices) - baseline
             padding = spread * 0.22 if spread else max(abs(baseline) * 0.002, 1)
             ax.fill_between(
                 x_values, prices, baseline - padding,
-                color="#56B9CB", alpha=0.16, zorder=2
+                color="#D6A843", alpha=0.16, zorder=2
             )
             ax.set_xlim(min(x_values), max(x_values) if len(x_values) > 1 else 1)
             ax.set_ylim(baseline - padding, max(prices) + padding)
@@ -81,14 +81,14 @@ class PriceChart(QWidget):
             ax.annotate(
                 self.to_persian(f"{latest:,.0f}"),
                 xy=(x_values[-1], latest), xytext=(-8, 14),
-                textcoords="offset points", ha="right", color="#E9C36D",
+                textcoords="offset points", ha="right", color="#E8B94F",
                 fontsize=9, fontweight="bold",
-                bbox={"boxstyle": "round,pad=0.35", "fc": "#1B2C40", "ec": "#4E9AAA", "lw": 0.8}
+                bbox={"boxstyle": "round,pad=0.35", "fc": "#1B2C40", "ec": "#9B742C", "lw": 0.8}
             )
 
         ax.set_title(
             "روند تغییرات قیمت طلای ۱۸ عیار",
-            color="#E9C36D", fontsize=12, fontweight="bold", loc="right", pad=16
+            color="#E8B94F", fontsize=12, fontweight="bold", loc="right", pad=16
         )
         self.figure.subplots_adjust(left=0.04, right=0.98, top=0.84, bottom=0.22)
         self.canvas.draw_idle()
