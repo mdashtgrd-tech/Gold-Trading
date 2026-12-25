@@ -17,12 +17,12 @@ class AuthWindow(QDialog):
         self.setMinimumSize(560, 470)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.setStyleSheet("""
-            QDialog, QWidget { background: #080D16; color: #E7EDF5; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
-            QTabWidget::pane { background: #101B2A; border: 1px solid #263A50; border-radius: 13px; top: -1px; }
-            QTabBar::tab { background: #0D1724; color: #8195AA; padding: 13px 30px; margin-left: 5px; border: 1px solid #263A50; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
-            QTabBar::tab:selected { background: #17283A; color: #E9C36D; border-color: #C39B4D; font-weight: 800; }
-            QLineEdit { background: #0D1724; color: #F1F5F9; border: 1px solid #30465E; border-radius: 8px; padding: 12px; min-height: 20px; selection-background-color: #45617D; }
-            QLineEdit:focus { border: 1px solid #55C5D8; }
+            QDialog, QWidget { background: #080808; color: #F1EEE7; font-family: "Segoe UI", Tahoma; font-size: 10pt; }
+            QTabWidget::pane { background: #111111; border: 1px solid #3B3020; border-radius: 13px; top: -1px; }
+            QTabBar::tab { background: #0D0D0D; color: #8195AA; padding: 13px 30px; margin-left: 5px; border: 1px solid #3B3020; border-bottom: none; border-top-left-radius: 9px; border-top-right-radius: 9px; min-width: 90px; }
+            QTabBar::tab:selected { background: #211A10; color: #E8B94F; border-color: #C99B3B; font-weight: 800; }
+            QLineEdit { background: #0D0D0D; color: #F1F5F9; border: 1px solid #5A482B; border-radius: 8px; padding: 12px; min-height: 20px; selection-background-color: #7A5A27; }
+            QLineEdit:focus { border: 1px solid #D6A843; }
             QPushButton { padding: 12px 16px; background: #D5AE5D; color: #111827; border: 0; border-radius: 8px; font-weight: 850; min-height: 22px; }
             QPushButton:hover { background: #E8C978; }
             QPushButton:pressed { background: #B88D3E; }
@@ -36,7 +36,7 @@ class AuthWindow(QDialog):
         layout.setSpacing(18)
         heading = QLabel("سامانه معاملات طلا")
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        heading.setStyleSheet("font-size:27px;font-weight:900;color:#E9C36D;padding:16px 8px 3px")
+        heading.setStyleSheet("font-size:28px;font-weight:900;color:#E8B94F;padding:16px 8px 3px")
         tagline = QLabel("MARKET TERMINAL  ·  سامانه هوشمند معاملات طلا")
         tagline.setAlignment(Qt.AlignmentFlag.AlignCenter)
         tagline.setStyleSheet("color:#8296AC;font-size:9pt;letter-spacing:1px;padding-bottom:10px")
