@@ -7,7 +7,7 @@ from gold_trade.models.users import User
 from gold_trade.models.Wallet import Wallet
 from gold_trade.models.Order import Order
 from gold_trade.models.RBAC import Role, Permission, UserRole, RolePermission, AuditLog
-from gold_trade.services.auth_service import AuthService, RBACService
+from gold_trade.services.auth_service import AuthService, AuthError, RBACService
 from gold_trade.services.trading_service import OrderService, AccountService, AuditService, UserService
 
 
@@ -25,7 +25,7 @@ class WorkflowTests(unittest.TestCase):
         self.db.flush()
         self.perms = {}
         codes = ["orders.create", "orders.read_own", "orders.cancel_own", "orders.read_all",
-                 "orders.manage_all", "profile.update_own", "users.deactivate", "users.read", "users.create", "audit_logs.read"]
+                 "orders.manage_all", "profile.update_own", "users.deactivate", "users.read", "users.create", "roles.assign", "audit_logs.read"]
         for code in codes:
             p = Permission(code=code, title=code)
             self.db.add(p); self.db.flush(); self.perms[code] = p
@@ -125,6 +125,22 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.db.scalar(select(AuditLog).where(
             AuditLog.action == "user.created", AuditLog.entity_id == created.id
         )))
+
+    def test_admin_role_assignment_and_revocation_are_audited(self):
+        support = Role(name="support", title="پشتیبان")
+        self.db.add(support)
+        self.db.commit()
+        RBACService.assign_role(self.db, self.admin_user.id, self.a.id, support.id)
+        self.assertIsNotNone(self.db.get(UserRole, (self.a.id, support.id)))
+        RBACService.revoke_role(self.db, self.admin_user.id, self.a.id, support.id)
+        self.assertIsNone(self.db.get(UserRole, (self.a.id, support.id)))
+        actions = self.db.scalars(select(AuditLog.action)).all()
+        self.assertIn("user.role_assigned", actions)
+        self.assertIn("user.role_revoked", actions)
+
+    def test_last_role_cannot_be_revoked(self):
+        with self.assertRaises(AuthError):
+            RBACService.revoke_role(self.db, self.admin_user.id, self.a.id, self.customer.id)
 
 
 if __name__ == "__main__":
