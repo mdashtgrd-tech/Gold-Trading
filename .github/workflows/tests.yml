@@ -2,7 +2,7 @@ name: Python tests
 
 on:
   push:
-    branches: [master, mohammad_hw2]
+    branches: [master, mohammad_hw2, mohammad-accounting-ui]
   pull_request:
     branches: [master]
 
