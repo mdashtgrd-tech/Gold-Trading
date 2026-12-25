@@ -128,6 +128,7 @@ class Dashboard(QWidget):
             ("فروش طلا", lambda: self.create_order("sell")),
             ("سفارش‌های من", self.show_my_orders),
             ("لغو سفارش انتخاب‌شده", self.cancel_selected_order),
+            ("حسابداری و دارایی", self.show_accounting),
             ("ویرایش پروفایل", self.edit_profile),
         ]:
             button = QPushButton(text)
@@ -180,6 +181,25 @@ class Dashboard(QWidget):
         market_strip = QLabel("●  سامانه فعال     |     پایش بازار طلا     |     بروزرسانی خودکار هر ۶۰ ثانیه")
         market_strip.setObjectName("market_strip")
         layout.addWidget(market_strip)
+
+        quick_actions = QHBoxLayout()
+        quick_actions.setSpacing(10)
+        buy_button = QPushButton("＋  خرید طلا")
+        buy_button.setMinimumHeight(43)
+        buy_button.setStyleSheet("background:#D5AE5D;color:#111827;border:0;font-weight:900;")
+        buy_button.clicked.connect(lambda: self.create_order("buy"))
+        sell_button = QPushButton("−  فروش طلا")
+        sell_button.setMinimumHeight(43)
+        sell_button.setStyleSheet("background:#173D3B;color:#8BE0C2;border:1px solid #28665B;font-weight:900;")
+        sell_button.clicked.connect(lambda: self.create_order("sell"))
+        account_button = QPushButton("▤  مشاهده حسابداری")
+        account_button.setMinimumHeight(43)
+        account_button.clicked.connect(self.show_accounting)
+        quick_actions.addWidget(buy_button)
+        quick_actions.addWidget(sell_button)
+        quick_actions.addWidget(account_button)
+        quick_actions.addStretch(1)
+        layout.addLayout(quick_actions)
 
         grid = QGridLayout()
         grid.setSpacing(12)
@@ -543,110 +563,183 @@ class Dashboard(QWidget):
                 QMessageBox.warning(self, "حساب", "حساب کاربری فعال نیست.")
                 self.close()
                 return
-            name, ok = QInputDialog.getText(self, "ویرایش پروفایل", "نام کامل:", text=current.full_name)
-            if not ok:
-                return
-            email, ok = QInputDialog.getText(self, "ویرایش پروفایل", "ایمیل:", text=current.email)
-            if not ok:
-                return
-            try:
-                AccountService.update_profile(db, self.user.id, name, email)
-                self.user.full_name = name.strip()
-                QMessageBox.information(self, "موفق", "پروفایل به‌روزرسانی شد.")
-            except (ValueError, PermissionError) as error:
-                QMessageBox.warning(self, "خطا", str(error))
+            current_name, current_email = current.full_name, current.email
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("پروفایل و امنیت حساب")
+        dialog.setMinimumWidth(500)
+        dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        dialog.setStyleSheet("""
+            QDialog { background:#0B1420; color:#E7EDF5; }
+            QLabel#heading { color:#E9C36D; font-size:19px; font-weight:900; }
+            QLabel#hint { color:#8297AE; font-size:9pt; }
+            QLineEdit { background:#101D2C; color:#F1F5F9; border:1px solid #30465E; border-radius:9px; padding:11px; }
+            QLineEdit:focus { border:1px solid #55C5D8; }
+            QPushButton { background:#D5AE5D; color:#111827; border:0; border-radius:8px; padding:10px 18px; font-weight:900; }
+        """)
+        layout = QVBoxLayout(dialog)
+        heading = QLabel("اطلاعات حساب کاربری")
+        heading.setObjectName("heading")
+        layout.addWidget(heading)
+        hint = QLabel("نام و ایمیل خود را ویرایش کنید؛ برای تغییر رمز، رمز فعلی و رمز جدید را وارد کنید.")
+        hint.setObjectName("hint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        form = QFormLayout()
+        name_input = QLineEdit(current_name)
+        email_input = QLineEdit(current_email)
+        old_password = QLineEdit()
+        old_password.setEchoMode(QLineEdit.EchoMode.Password)
+        old_password.setPlaceholderText("رمز عبور فعلی")
+        new_password = QLineEdit()
+        new_password.setEchoMode(QLineEdit.EchoMode.Password)
+        new_password.setPlaceholderText("حداقل ۸ نویسه")
+        repeat_password = QLineEdit()
+        repeat_password.setEchoMode(QLineEdit.EchoMode.Password)
+        repeat_password.setPlaceholderText("تکرار رمز جدید")
+        form.addRow("نام کامل", name_input)
+        form.addRow("ایمیل", email_input)
+        form.addRow("رمز فعلی", old_password)
+        form.addRow("رمز جدید", new_password)
+        form.addRow("تکرار رمز جدید", repeat_password)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("ذخیره تغییرات")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("انصراف")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        try:
+            with SessionLocal() as db:
+                current = db.get(User, self.user.id)
+                AccountService.update_profile(db, self.user.id, name_input.text(), email_input.text())
+                if new_password.text() or old_password.text() or repeat_password.text():
+                    if not old_password.text() or not AuthService.verify_password(old_password.text(), current.password_hash):
+                        raise ValueError("رمز عبور فعلی صحیح نیست.")
+                    if new_password.text() != repeat_password.text():
+                        raise ValueError("تکرار رمز جدید یکسان نیست.")
+                    current.password_hash = AuthService.hash_password(new_password.text())
+                    db.commit()
+                self.user.full_name = current.full_name
+                self.user.email = current.email
+        except (ValueError, PermissionError, AuthError) as error:
+            QMessageBox.warning(self, "ذخیره ناموفق", str(error))
+            return
+        QMessageBox.information(self, "پروفایل", "اطلاعات حساب با موفقیت به‌روزرسانی شد.")
         self.refresh_dashboard()
 
-
     def show_accounting(self):
-        if not self.is_admin:
-            QMessageBox.warning(self, "عدم دسترسی", "گزارش حسابداری فقط برای مدیر مجاز است.")
-            return
         with SessionLocal() as db:
             try:
-                orders = OrderService.list_all(db, self.user.id, 500)
+                wallet = db.scalar(select(Wallet).where(Wallet.user_id == self.user.id))
+                orders = OrderService.list_own(db, self.user.id, 500)
+                latest = GoldPriceService.get_latest_price(db)
             except PermissionError as error:
                 QMessageBox.warning(self, "عدم دسترسی", str(error))
                 return
-
-        pending_buy = Decimal("0")
-        pending_sell = Decimal("0")
-        pending_count = 0
-        cancelled_count = 0
-        rejected_count = 0
-        for order in orders:
-            gross = Decimal(str(order.quantity)) * Decimal(str(order.price_per_gram))
-            if order.status == "pending":
-                pending_count += 1
-                if order.order_type == "buy":
-                    pending_buy += gross
-                elif order.order_type == "sell":
-                    pending_sell += gross
-            elif order.status == "cancelled":
-                cancelled_count += 1
-            elif order.status == "rejected":
-                rejected_count += 1
+            gold = Decimal(str(wallet.gold_balance)) if wallet else Decimal("0")
+            cash = Decimal(str(wallet.toman_balance)) if wallet else Decimal("0")
+            price = Decimal(str(latest.price_per_gram)) if latest else Decimal("0")
+            asset_value = cash + gold * price
+            completed = [item for item in orders if item.status == "completed"]
+            pending = [item for item in orders if item.status == "pending"]
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("دفتر حسابداری و گزارش مالی")
-        dialog.resize(1080, 680)
+        dialog.setWindowTitle("حسابداری، دارایی و گردش معاملات")
+        dialog.resize(1120, 740)
+        dialog.setMinimumSize(900, 600)
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         dialog.setStyleSheet("""
-            QDialog { background: #080D16; color: #E7EDF5; }
-            QLabel#title { color: #E9C36D; font-size: 20px; font-weight: 900; }
-            QLabel#metric { background: #111D2C; border: 1px solid #263A50; border-radius: 10px; padding: 12px; color: #55C5D8; font-size: 15px; font-weight: 800; }
-            QLabel#note { color: #D7B978; background: #211D17; border: 1px solid #57452B; border-radius: 8px; padding: 10px; }
-            QTableWidget { background: #0E1927; alternate-background-color: #132235; color: #DCE6F0; border: 1px solid #263A50; border-radius: 10px; gridline-color: transparent; }
-            QHeaderView::section { background: #1A2A3D; color: #E4C474; padding: 9px; border: 0; font-weight: 800; }
+            QDialog { background:#080D16; color:#E7EDF5; }
+            QLabel#title { color:#E9C36D; font-size:21px; font-weight:900; }
+            QLabel#subtitle { color:#8297AE; font-size:9pt; }
+            QFrame#metric { background:#111D2C; border:1px solid #263A50; border-radius:14px; }
+            QLabel#metricTitle { color:#91A5BB; font-size:9pt; }
+            QLabel#metricValue { color:#E9C36D; font-size:19px; font-weight:900; }
+            QLabel#note { color:#D7B978; background:#211D17; border:1px solid #57452B; border-radius:9px; padding:10px; }
+            QTableWidget { background:#0E1927; alternate-background-color:#132235; color:#DCE6F0; border:1px solid #263A50; border-radius:10px; gridline-color:transparent; }
+            QHeaderView::section { background:#1A2A3D; color:#E4C474; padding:10px; border:0; font-weight:800; }
+            QPushButton { background:#D5AE5D; color:#111827; border:0; border-radius:8px; padding:10px 18px; font-weight:900; }
         """)
         layout = QVBoxLayout(dialog)
-        title = QLabel("دفتر حسابداری و تعهدات سفارش")
-        title.setObjectName("title")
-        layout.addWidget(title)
+        heading = QLabel("نمای کلی دارایی و حساب")
+        heading.setObjectName("title")
+        layout.addWidget(heading)
+        subtitle = QLabel("موجودی فعلی کیف پول، ارزش برآوردی دارایی و سابقه سفارش‌های شما")
+        subtitle.setObjectName("subtitle")
+        layout.addWidget(subtitle)
+
         metrics = QGridLayout()
-        metric_values = [
-            ("سفارش‌های باز", self._persian(pending_count)),
-            ("مبلغ سفارش‌های خریدِ باز", self._persian(f"{pending_buy:,.0f}") + " تومان"),
-            ("مبلغ سفارش‌های فروشِ باز", self._persian(f"{pending_sell:,.0f}") + " تومان"),
-            ("لغوشده / ردشده", self._persian(f"{cancelled_count} / {rejected_count}")),
+        metrics.setSpacing(12)
+        tiles = [
+            ("موجودی طلا", self._persian(f"{gold:,.3f}") + " گرم"),
+            ("موجودی نقدی", self._persian(f"{cash:,.0f}") + " تومان"),
+            ("قیمت روز هر گرم", self._persian(f"{price:,.0f}") + " تومان"),
+            ("ارزش کل برآوردی", self._persian(f"{asset_value:,.0f}") + " تومان"),
         ]
-        for index, (caption, value) in enumerate(metric_values):
+        for index, (caption, value) in enumerate(tiles):
             tile = QFrame()
-            tile.setStyleSheet("background:#111D2C;border:1px solid #263A50;border-radius:10px;")
+            tile.setObjectName("metric")
             tile_layout = QVBoxLayout(tile)
+            tile_layout.setContentsMargins(16,14,16,14)
             label = QLabel(caption)
-            label.setStyleSheet("color:#91A5BB;font-size:9pt;")
+            label.setObjectName("metricTitle")
             amount = QLabel(value)
-            amount.setStyleSheet("color:#E9C36D;font-size:15px;font-weight:900;")
+            amount.setObjectName("metricValue")
+            amount.setWordWrap(True)
             tile_layout.addWidget(label)
             tile_layout.addWidget(amount)
             metrics.addWidget(tile, 0, index)
         layout.addLayout(metrics)
-        note = QLabel("توجه: مبالغ بالا ارزش اسمی سفارش‌های در انتظار هستند، نه دریافت/پرداخت قطعی، درآمد یا سود تحقق‌یافته. در این نسخه تسویه مالی انجام نمی‌شود.")
+
+        note = QLabel(
+            "ارزش کل = موجودی نقدی + وزن طلای کیف پول × قیمت فعلی هر گرم. "
+            "سفارش‌های در انتظار در موجودی لحاظ نشده‌اند؛ تا زمانی که تسویه واقعی پیاده‌سازی نشود، "
+            "سفارش ثبت‌شده به‌تنهایی موجودی طلا یا پول را تغییر نمی‌دهد."
+        )
         note.setObjectName("note")
         note.setWordWrap(True)
         layout.addWidget(note)
+
+        section = QLabel("تاریخچه خرید و فروش و وضعیت سفارش‌ها")
+        section.setStyleSheet("color:#EAF0F7;font-size:13pt;font-weight:850;padding:7px 2px;")
+        layout.addWidget(section)
         table = QTableWidget(0, 7)
-        table.setHorizontalHeaderLabels(["شناسه", "شناسه کاربر", "نوع", "وزن (گرم)", "قیمت هر گرم", "مبلغ اسمی", "وضعیت"])
+        table.setHorizontalHeaderLabels(["شناسه", "نوع معامله", "وزن (گرم)", "قیمت هر گرم", "مبلغ اسمی", "وضعیت", "تاریخ ثبت"])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         table.verticalHeader().setVisible(False)
         table.setAlternatingRowColors(True)
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setRowCount(len(orders))
-        labels = {"buy": "خرید", "sell": "فروش", "pending": "در انتظار", "completed": "تکمیل‌شده", "cancelled": "لغوشده", "rejected": "ردشده"}
+        labels = {"buy":"خرید", "sell":"فروش", "pending":"در انتظار", "completed":"تسویه‌شده", "cancelled":"لغوشده", "rejected":"ردشده"}
         for row, order in enumerate(orders):
             gross = Decimal(str(order.quantity)) * Decimal(str(order.price_per_gram))
-            values = [order.id, order.user_id, labels.get(order.order_type, order.order_type),
-                      self._persian(f"{order.quantity:,.3f}"),
-                      self._persian(f"{order.price_per_gram:,.0f}"),
-                      self._persian(f"{gross:,.0f}"),
-                      labels.get(order.status, order.status)]
+            values = [
+                self._persian(order.id),
+                labels.get(order.order_type, order.order_type),
+                self._persian(f"{order.quantity:,.3f}"),
+                self._persian(f"{order.price_per_gram:,.0f}"),
+                self._persian(f"{gross:,.0f}"),
+                labels.get(order.status, order.status),
+                self._persian(order.created_at.strftime("%Y/%m/%d %H:%M")) if order.created_at else "—",
+            ]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(str(value))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 table.setItem(row, col, item)
+        table.setMinimumHeight(300)
         layout.addWidget(table, 1)
-        close_button = QPushButton("بستن گزارش")
+        footer = QLabel(
+            f"تعداد سفارش‌های تسویه‌شده: {self._persian(len(completed))}   |   "
+            f"سفارش‌های در انتظار: {self._persian(len(pending))}"
+        )
+        footer.setStyleSheet("color:#91A5BB;padding:5px;")
+        layout.addWidget(footer)
+        close_button = QPushButton("بستن")
         close_button.clicked.connect(dialog.accept)
         layout.addWidget(close_button)
         dialog.exec()
