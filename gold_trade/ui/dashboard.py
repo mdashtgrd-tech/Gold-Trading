@@ -10,7 +10,7 @@ from gold_trade.ui.price_chart import PriceChart
 from gold_trade.database.connection import SessionLocal
 from gold_trade.services.gold_price_service import GoldPriceService
 from gold_trade.services.auth_service import RBACService, AuthService, AuthError
-from gold_trade.services.trading_service import OrderService, AccountService, AuditService
+from gold_trade.services.trading_service import OrderService, AccountService, AuditService, UserService
 from gold_trade.models.Wallet import Wallet
 from gold_trade.models.Order import Order
 from gold_trade.models.users import User
@@ -187,7 +187,7 @@ class Dashboard(QWidget):
                 self.cards["cash"].setText(self._persian(f"{cash:,.0f}"))
                 total = gold * price + cash if price is not None else None
                 self.cards["asset"].setText(self._persian(f"{total:,.0f}") if total is not None else "نامشخص")
-                orders = db.scalars(select(Order).where(Order.user_id == self.user.id).order_by(Order.created_at.desc()).limit(10)).all()
+                orders = OrderService.list_own(db, self.user.id, 10)
             self._fill_orders(orders)
 
     def _fill_orders(self, orders):
@@ -248,7 +248,11 @@ class Dashboard(QWidget):
         if not self.is_admin:
             return
         with SessionLocal() as db:
-            users = db.scalars(select(User).order_by(User.created_at.desc()).limit(500)).all()
+            try:
+                users = UserService.list_for_admin(db, self.user.id)
+            except PermissionError as error:
+                QMessageBox.warning(self, "عدم دسترسی", str(error))
+                return
             rows = []
             for user in users:
                 roles = db.scalars(select(Role.name).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id)).all()
@@ -284,7 +288,7 @@ class Dashboard(QWidget):
         if not ok: return
         with SessionLocal() as db:
             try:
-                AuthService.register(db, username, email, full_name, password)
+                UserService.create_by_admin(db, self.user.id, username, email, full_name, password)
                 QMessageBox.information(self, "موفق", "کاربر جدید با نقش عادی ساخته شد.")
             except (AuthError, ValueError) as error:
                 QMessageBox.warning(self, "خطا", str(error))
@@ -299,12 +303,13 @@ class Dashboard(QWidget):
             return
         with SessionLocal() as db:
             target = db.get(User, user_id)
-            if target is None: return
-            target.is_active = not target.is_active
-            db.add(AuditLog(actor_user_id=self.user.id, action="user.activation_changed",
-                            entity_type="user", entity_id=user_id,
-                            details="active=" + str(target.is_active)))
-            db.commit()
+            if target is None:
+                return
+            try:
+                AccountService.set_active(db, self.user.id, user_id, not target.is_active)
+            except (ValueError, PermissionError) as error:
+                QMessageBox.warning(self, "خطا", str(error))
+                return
         self.show_users()
 
     def _change_role(self, revoke=False):

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from gold_trade.models.Order import Order
 from gold_trade.models.users import User
 from gold_trade.models.RBAC import AuditLog
-from gold_trade.services.auth_service import RBACService
+from gold_trade.services.auth_service import RBACService, AuthService
 
 
 class OrderService:
@@ -88,7 +88,7 @@ class AccountService:
         name, address = (full_name or "").strip(), (email or "").strip().lower()
         if not name:
             raise ValueError("نام کامل الزامی است.")
-        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", address):
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
             raise ValueError("ایمیل معتبر نیست.")
         if db.scalar(select(User).where(User.email == address, User.id != user_id)):
             raise ValueError("این ایمیل قبلاً استفاده شده است.")
@@ -123,3 +123,21 @@ class AuditService:
         RBACService.require_permission(db, actor_id, "audit_logs.read")
         return db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc())
                           .limit(max(1, min(int(limit), 500)))).all()
+
+
+class UserService:
+    @staticmethod
+    def list_for_admin(db: Session, actor_id: int, limit: int = 500):
+        RBACService.require_permission(db, actor_id, "users.read")
+        return db.scalars(select(User).order_by(User.created_at.desc())
+                          .limit(max(1, min(int(limit), 500)))).all()
+
+    @staticmethod
+    def create_by_admin(db: Session, actor_id: int, username: str, email: str,
+                        full_name: str, password: str):
+        RBACService.require_permission(db, actor_id, "users.create")
+        user = AuthService.register(db, username, email, full_name, password)
+        db.add(AuditLog(actor_user_id=actor_id, action="user.created",
+                        entity_type="user", entity_id=user.id))
+        db.commit()
+        return user
