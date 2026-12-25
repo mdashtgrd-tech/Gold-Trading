@@ -349,13 +349,14 @@ class Dashboard(QWidget):
         dialog.setMinimumWidth(430)
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         dialog.setStyleSheet("""
-            QDialog { background: #101B2A; color: #E7EDF5; }
+            QDialog { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #142438,stop:1 #09121E); color: #E7EDF5; }
             QLabel { color: #DCE7F2; }
-            QLabel#priceValue { color: #E9C36D; font-size: 17px; font-weight: 800; }
-            QLabel#totalValue { color: #55C5D8; font-size: 20px; font-weight: 900; padding: 8px; }
-            QLabel#hint { color: #8CA1B8; font-size: 9pt; }
-            QDoubleSpinBox { background: #0D1724; color: #F1F5F9; border: 1px solid #30465E; border-radius: 8px; padding: 9px; }
-            QPushButton { background: #D5AE5D; color: #111827; border: 0; border-radius: 8px; padding: 10px 18px; font-weight: 800; }
+            QLabel#priceValue { color: #F0D18A; font-size: 19px; font-weight: 950; background:#1C3045; border:1px solid #3B5269; border-radius:10px; padding:9px; }
+            QLabel#totalValue { color: #83E1D2; font-size: 22px; font-weight: 950; background:#102C2C; border:1px solid #28665B; border-radius:12px; padding:14px; }
+            QLabel#hint { color: #91A5BB; font-size: 9pt; background:#142235; border-radius:8px; padding:9px; }
+            QDoubleSpinBox { background: #0D1928; color: #F7FAFC; border: 1px solid #3A526B; border-radius: 10px; padding: 11px; min-height:22px; }
+            QDoubleSpinBox:focus { border:1px solid #68D1D8; }
+            QPushButton { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #F0D58F,stop:1 #B98C43); color: #111827; border: 0; border-radius: 10px; padding: 11px 20px; font-weight: 950; }
         """)
         layout = QVBoxLayout(dialog)
         title = QLabel("فرم حرفه‌ای خرید طلا" if order_type == "buy" else "فرم حرفه‌ای فروش طلا")
@@ -600,12 +601,12 @@ class Dashboard(QWidget):
         dialog.setMinimumWidth(500)
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         dialog.setStyleSheet("""
-            QDialog { background:#0B1420; color:#E7EDF5; }
-            QLabel#heading { color:#E9C36D; font-size:19px; font-weight:900; }
-            QLabel#hint { color:#8297AE; font-size:9pt; }
-            QLineEdit { background:#101D2C; color:#F1F5F9; border:1px solid #30465E; border-radius:9px; padding:11px; }
-            QLineEdit:focus { border:1px solid #55C5D8; }
-            QPushButton { background:#D5AE5D; color:#111827; border:0; border-radius:8px; padding:10px 18px; font-weight:900; }
+            QDialog { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #142438,stop:1 #09121E); color:#E7EDF5; }
+            QLabel#heading { color:#F0D18A; font-size:21px; font-weight:950; padding:4px 0; }
+            QLabel#hint { color:#91A5BB; font-size:9pt; background:#142235; border:1px solid #2B4056; border-radius:9px; padding:10px; }
+            QLineEdit { background:#0D1928; color:#F1F5F9; border:1px solid #3A526B; border-radius:10px; padding:12px; min-height:20px; }
+            QLineEdit:focus { border:1px solid #68D1D8; background:#122337; }
+            QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #F0D58F,stop:1 #B98C43); color:#111827; border:0; border-radius:10px; padding:11px 20px; font-weight:950; }
         """)
         layout = QVBoxLayout(dialog)
         heading = QLabel("اطلاعات حساب کاربری")
@@ -690,16 +691,17 @@ class Dashboard(QWidget):
         dialog.setMinimumSize(900, 600)
         dialog.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         dialog.setStyleSheet("""
-            QDialog { background:#080D16; color:#E7EDF5; }
-            QLabel#title { color:#E9C36D; font-size:21px; font-weight:900; }
-            QLabel#subtitle { color:#8297AE; font-size:9pt; }
-            QFrame#metric { background:#111D2C; border:1px solid #263A50; border-radius:14px; }
-            QLabel#metricTitle { color:#91A5BB; font-size:9pt; }
-            QLabel#metricValue { color:#E9C36D; font-size:19px; font-weight:900; }
-            QLabel#note { color:#D7B978; background:#211D17; border:1px solid #57452B; border-radius:9px; padding:10px; }
-            QTableWidget { background:#0E1927; alternate-background-color:#132235; color:#DCE6F0; border:1px solid #263A50; border-radius:10px; gridline-color:transparent; }
-            QHeaderView::section { background:#1A2A3D; color:#E4C474; padding:10px; border:0; font-weight:800; }
-            QPushButton { background:#D5AE5D; color:#111827; border:0; border-radius:8px; padding:10px 18px; font-weight:900; }
+            QDialog { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #111F30,stop:1 #080F19); color:#E7EDF5; }
+            QLabel#title { color:#F0D18A; font-size:23px; font-weight:950; padding:4px 0; }
+            QLabel#subtitle { color:#91A5BB; font-size:9pt; padding-bottom:5px; }
+            QFrame#metric { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #1A2C40,stop:1 #111D2B); border:1px solid #3B5067; border-radius:16px; }
+            QLabel#metricTitle { color:#A4B5C6; font-size:9pt; font-weight:750; }
+            QLabel#metricValue { color:#F0D18A; font-size:20px; font-weight:950; }
+            QLabel#note { color:#E4CA8E; background:#242219; border:1px solid #655333; border-radius:11px; padding:12px; }
+            QTableWidget { background:#0D1927; alternate-background-color:#142438; color:#DCE6F0; border:1px solid #30465A; border-radius:13px; gridline-color:transparent; }
+            QTableWidget::item { padding:10px; border-bottom:1px solid #203348; }
+            QHeaderView::section { background:#1D3248; color:#EBCB80; padding:12px; border:0; font-weight:900; }
+            QPushButton { background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #F0D58F,stop:1 #B98C43); color:#111827; border:0; border-radius:10px; padding:11px 20px; font-weight:950; }
         """)
         layout = QVBoxLayout(dialog)
         heading = QLabel("نمای کلی دارایی و حساب")
